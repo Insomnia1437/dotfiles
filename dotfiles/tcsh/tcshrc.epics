@@ -20,15 +20,18 @@ setenv EPICS_HOST_ARCH \
 
 # Remove paths belonging to the previously selected EPICS version.
 if ( $?EPICS_VERSION ) then
-    set old_base_bin = \
-        "${HOME}/epics/${EPICS_VERSION}/base/bin/${EPICS_HOST_ARCH}\(:\)\{0,1\}"
-    set old_extensions_bin = \
-        "${HOME}/epics/${EPICS_VERSION}/extensions/bin/${EPICS_HOST_ARCH}\(:\)\{0,1\}"
+    set old_base_bin = "${HOME}/epics/${EPICS_VERSION}/base/bin/${EPICS_HOST_ARCH}"
+    set old_extensions_bin = "${HOME}/epics/${EPICS_VERSION}/extensions/bin/${EPICS_HOST_ARCH}"
 
-    setenv PATH `echo "$PATH" | sed "s#${old_base_bin}##g"`
-    setenv PATH `echo "$PATH" | sed "s#${old_extensions_bin}##g"`
+    set new_path = ()
+    foreach dir ( $path:q )
+        if ( "$dir" != "$old_base_bin" && "$dir" != "$old_extensions_bin" ) then
+            set new_path = ( $new_path:q "$dir" )
+        endif
+    end
+    set path = ( $new_path:q )
 
-    unset old_base_bin old_extensions_bin
+    unset old_base_bin old_extensions_bin new_path dir
 endif
 
 setenv EPICS_VERSION "$requested_version"

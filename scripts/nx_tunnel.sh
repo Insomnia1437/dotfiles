@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -euo pipefail
+
 PROXY_HOST="${PROXY_HOST:-}"
 TARGET_HOST="${TARGET_HOST:-172.19.78.76}"
 LOCAL_PORT="${LOCAL_PORT:-40001}"
@@ -14,11 +16,15 @@ require_proxy_host() {
   fi
 }
 
-start_tunnel() {
-  require_proxy_host || return 1
+is_running() {
+  [ -S "$CONTROL_SOCKET" ] &&
+    ssh -S "$CONTROL_SOCKET" -O check "$PROXY_HOST" >/dev/null 2>&1
+}
 
-  if [ -S "$CONTROL_SOCKET" ] &&
-     ssh -S "$CONTROL_SOCKET" -O check "$PROXY_HOST" >/dev/null 2>&1; then
+start_tunnel() {
+  require_proxy_host
+
+  if is_running; then
     echo "Tunnel is already running."
     return 0
   fi
@@ -29,21 +35,22 @@ start_tunnel() {
     echo "Control socket path exists and is not a socket: $CONTROL_SOCKET" >&2
     return 1
   fi
+
   echo "Starting SSH tunnel to $TARGET_HOST via $PROXY_HOST ..."
   ssh -f -M -S "$CONTROL_SOCKET" \
     -o ExitOnForwardFailure=yes \
     -N -L "${LOCAL_PORT}:${TARGET_HOST}:${REMOTE_PORT}" \
     "$PROXY_HOST"
-  echo "Tunnel started: localhost:${LOCAL_PORT} → ${TARGET_HOST}:${REMOTE_PORT}"
+  echo "Tunnel started: localhost:${LOCAL_PORT} -> ${TARGET_HOST}:${REMOTE_PORT}"
   echo "Use NoMachine to connect to localhost:${LOCAL_PORT}"
 }
 
 stop_tunnel() {
-  require_proxy_host || return 1
+  require_proxy_host
 
   if [ -S "$CONTROL_SOCKET" ]; then
     echo "Stopping SSH tunnel..."
-    ssh -S "$CONTROL_SOCKET" -O exit "$PROXY_HOST"
+    ssh -S "$CONTROL_SOCKET" -O exit "$PROXY_HOST" || true
     rm -f "$CONTROL_SOCKET"
     echo "Tunnel stopped."
   else
@@ -51,15 +58,30 @@ stop_tunnel() {
   fi
 }
 
-case "$1" in
+status_tunnel() {
+  require_proxy_host
+
+  if is_running; then
+    echo "Tunnel is running: localhost:${LOCAL_PORT} -> ${TARGET_HOST}:${REMOTE_PORT} via ${PROXY_HOST}"
+    return 0
+  else
+    echo "Tunnel is not running."
+    return 1
+  fi
+}
+
+case "${1:-}" in
   start)
     start_tunnel
     ;;
   stop)
     stop_tunnel
     ;;
+  status)
+    status_tunnel
+    ;;
   *)
-    echo "Usage: $0 {start|stop}"
+    echo "Usage: $0 {start|stop|status}" >&2
     exit 2
     ;;
 esac

@@ -4,7 +4,6 @@ set -o pipefail
 #### Colorized output ##############
 red='\033[31m'
 yellow='\033[33m'
-gray='\033[90m'
 green='\033[92m'
 blue='\033[94m'
 magenta='\033[95m'
@@ -13,24 +12,17 @@ none='\033[0m'
 
 red_bg='\033[41m'
 green_bg='\033[42m'
-yellow_bg='\033[43m'
-blue_bg='\033[44m'
-magenta_bg='\033[45m'
-cyan_bg='\033[46m'
-
-reset_color='\033[39m'
 reset_bgcolor='\033[49m'
-reset_all='\033[0m'
 
-_red() { printf "${red}$@${none}\n"; }
-_blue() { printf "${blue}$@${none}\n"; }
-_cyan() { printf "${cyan}$@${none}\n"; }
-_green() { printf "${green}$@${none}\n"; }
-_yellow() { printf "${yellow}$@${none}\n"; }
-_magenta() { printf "${magenta}$@${none}\n"; }
+_red() { printf '%b%s%b\n' "${red}" "$*" "${none}"; }
+_blue() { printf '%b%s%b\n' "${blue}" "$*" "${none}"; }
+_cyan() { printf '%b%s%b\n' "${cyan}" "$*" "${none}"; }
+_green() { printf '%b%s%b\n' "${green}" "$*" "${none}"; }
+_yellow() { printf '%b%s%b\n' "${yellow}" "$*" "${none}"; }
+_magenta() { printf '%b%s%b\n' "${magenta}" "$*" "${none}"; }
 
-_green_bg() { printf "${green_bg}$@${reset_bgcolor}\n"; }
-_red_bg() { printf "${red_bg}$@${reset_bgcolor}\n"; }
+_green_bg() { printf '%b%s%b\n' "${green_bg}" "$*" "${reset_bgcolor}"; }
+_red_bg() { printf '%b%s%b\n' "${red_bg}" "$*" "${reset_bgcolor}"; }
 #### Colorize output ##############
 
 
@@ -89,7 +81,7 @@ SEQUENCER_DOWNLOAD_URL="https://github.com/epics-modules/${SEQUENCER_NAME}/archi
 
 
 # for module selection
-MODULE_KEYS=(${DEVLIB2_NAME} ${MRFIOC2_NAME} ${SEQUENCER_NAME} ${IOCSTATS_NAME} ${ASYN_NAME})
+MODULE_KEYS=("${DEVLIB2_NAME}" "${MRFIOC2_NAME}" "${SEQUENCER_NAME}" "${IOCSTATS_NAME}" "${ASYN_NAME}")
 MODULE_DESC=(
     "devlib2 ${DEVLIB2_VERSION} (EPICS Device/Driver Library)"
     "mrfioc2 ${MRFIOC2_VERSION} (MRF Timing System Support)"
@@ -126,12 +118,15 @@ EPICS_EXTENSIONS_DIR="" # Will be set based on user selection
 # others
 NOW=""
 CPU_CORES=""
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RAM_BUILD_DIR=""
+RAM_BUILD_ACTIVE=false
 #### Global Variables ##############
 
 # Check if a command exists
 check_cmd() {
-    if ! [ -x "$(command -v $1)" ]; then
-        _red "Command ${red}$1${green} is required but not found. Please install $1."
+    if ! [ -x "$(command -v "$1")" ]; then
+        _red "Command $1 is required but not found. Please install $1."
         exit 1
     fi
     return 0
@@ -170,55 +165,60 @@ get_cpu_cores() {
 }
 
 set_epics_host_arch() {
-    local os_type=$(uname -s)
-    local arch_type=$(uname -m)
+    local os_type
+    local arch_type
+    os_type=$(uname -s)
+    arch_type=$(uname -m)
 
     EPICS_HOST_ARCH="unknown"
-
-    case "$os_type" in
-        "Linux")
-            case "$arch_type" in
-                x86_64)
-                    EPICS_HOST_ARCH="linux-x86_64"
-                    ;;
-                i*86)
-                    EPICS_HOST_ARCH="linux-x86"
-                    ;;
-                arm*)
-                    EPICS_HOST_ARCH="linux-arm"
-                    ;;
-                aarch64*)
-                    EPICS_HOST_ARCH="linux-aarch64"
-                    ;;
-                *)
-                    EPICS_HOST_ARCH="linux-unknown_arch"
-                    ;;
-            esac
-            ;;
-        "Darwin")
-            case "$arch_type" in
-                x86_64|i386)
-                    EPICS_HOST_ARCH="darwin-x86" # Intel Mac
-                    ;;
-                arm64|aarch64)
-                    #EPICS_HOST_ARCH="darwin-arm64" # Apple Silicon
-                    EPICS_HOST_ARCH="darwin-aarch64" # Apple Silicon
-                    ;;
-                *)
-                    EPICS_HOST_ARCH="darwin-unknown_arch" # PowerPC Mac still alive?
-                    ;;
-            esac
-            ;;
-        *)
-            _red "Warning: Neither Linux nor Darwin detected ($os_type). EPICS_HOST_ARCH remains 'unknown'."
-            ;;
-    esac
+    if [ -r "${SCRIPT_DIR}/epics_host_arch.sh" ]; then
+        EPICS_HOST_ARCH=$(bash "${SCRIPT_DIR}/epics_host_arch.sh" 2>/dev/null || echo "unknown")
+    else
+        case "$os_type" in
+            "Linux")
+                case "$arch_type" in
+                    x86_64)
+                        EPICS_HOST_ARCH="linux-x86_64"
+                        ;;
+                    i*86)
+                        EPICS_HOST_ARCH="linux-x86"
+                        ;;
+                    arm*)
+                        EPICS_HOST_ARCH="linux-arm"
+                        ;;
+                    aarch64*)
+                        EPICS_HOST_ARCH="linux-aarch64"
+                        ;;
+                    *)
+                        EPICS_HOST_ARCH="linux-unknown_arch"
+                        ;;
+                esac
+                ;;
+            "Darwin")
+                case "$arch_type" in
+                    x86_64|i386)
+                        EPICS_HOST_ARCH="darwin-x86" # Intel Mac
+                        ;;
+                    arm*|aarch64*)
+                        EPICS_HOST_ARCH="darwin-aarch64" # Apple Silicon
+                        ;;
+                    *)
+                        EPICS_HOST_ARCH="darwin-unknown_arch"
+                        ;;
+                esac
+                ;;
+            *)
+                _red "Warning: Neither Linux nor Darwin detected ($os_type). EPICS_HOST_ARCH remains 'unknown'."
+                ;;
+        esac
+    fi
 
     export EPICS_HOST_ARCH
     _magenta "==============================================="
     _cyan "Detected OS Type: $os_type, Architecture Type: $arch_type"
     _cyan "EPICS_HOST_ARCH set to: $EPICS_HOST_ARCH"
-    _magenta "===============================================\n"
+    _magenta "==============================================="
+    printf '\n'
 }
 
 get_module_selection() {
@@ -235,23 +235,52 @@ get_module_selection() {
 is_module_installed() {
     local module_name="$1"
     local module_path="$2"
-    local check_file="$3"  # File to check for module completion (e.g., lib/libxxx.a)
+    local check_file="$3"  # File to check for module completion (e.g., /path/to/lib/libxxx.a)
 
     if [ -d "${module_path}" ] && [ -f "${check_file}" ]; then
         _green "${module_name} is already installed at ${module_path}"
-        _green "Found ${module_path}/${check_file}"
-        _green "Skipping ${module_name} installation.\n"
+        _green "Found ${check_file}"
+        _green "Skipping ${module_name} installation."
+        printf '\n'
         return 0  # Module is installed
     else
         return 1  # Module is not installed
     fi
 }
 
-# Helper function: download file if not already present
+# Helper function: idempotently set KEY=VALUE in an EPICS configure/*.local file
+set_config_var() {
+    local file="$1"
+    local key="$2"
+    local value="$3"
+    local tmp_file="${file}.tmp.$$"
+
+    if [ -f "$file" ]; then
+        grep -v "^${key}=" "$file" > "$tmp_file" || true
+        mv -f "$tmp_file" "$file"
+    fi
+    printf '%s=%s\n' "$key" "$value" >> "$file"
+}
+
+cleanup_ram_build() {
+    if [ "${RAM_BUILD_ACTIVE:-false}" = true ]; then
+        if [ -n "${EPICS_TOP_DIR:-}" ] && [ -L "${EPICS_TOP_DIR}" ]; then
+            rm -f "${EPICS_TOP_DIR}"
+        fi
+        if [ -n "${RAM_BUILD_DIR:-}" ] && [ -d "${RAM_BUILD_DIR}" ]; then
+            rm -rf "${RAM_BUILD_DIR}"
+        fi
+        RAM_BUILD_ACTIVE=false
+        _red "Cleaned up temporary RAM build directory."
+    fi
+}
+
+# Helper function: download file atomically via .part if not already present
 download_file() {
     local url="$1"
     local filename="$2"
     local download_dir="$3"
+    local part_file="${filename}.part"
 
     cd "${download_dir}" || { _red "Failed to cd to ${download_dir}"; return 1; }
 
@@ -261,11 +290,11 @@ download_file() {
     fi
 
     _cyan "Downloading ${filename} from ${url} to ${download_dir}..."
-    wget -c --timeout=30 "${url}" -O "${filename}"
-    if [ $? -ne 0 ]; then
+    if ! wget -c --timeout=30 "${url}" -O "${part_file}"; then
         _red "Failed to download ${filename}"
         return 1
     fi
+    mv -f "${part_file}" "${filename}"
     return 0
 }
 
@@ -369,14 +398,13 @@ install_procserv() {
 # common module installation function
 module_src_prep() {
     local module_name="$1"
-    local module_version="$2"
-    local module_archive_name="$3"
-    local module_folder_name="$4"
-    local module_download_url="$5"
+    local module_archive_name="$2"
+    local module_folder_name="$3"
+    local module_download_url="$4"
 
     local module_src_path="${EPICS_MODULE_DIR}/${module_folder_name}"
 
-    _cyan "=== Installing ${module_name} ===\n"
+    _cyan "=== Installing ${module_name} ==="
     download_file "${module_download_url}" "${module_archive_name}" "${EPICS_DOWNLOADS_DIR}" || return 1
     extract_archive "${module_archive_name}" "${EPICS_MODULE_DIR}" || return 1
 
@@ -395,25 +423,25 @@ module_src_build() {
 
     cd "${module_src_path}" || { _red "Failed to cd to ${module_name} source."; return 1; }
     _cyan "Set EPICS_BASE to configure/RELEASE.local..."
-    echo "EPICS_BASE=${EPICS_BASE_DIR}" >> configure/RELEASE.local
-    if [ $? -ne 0 ]; then
+    if ! set_config_var "configure/RELEASE.local" "EPICS_BASE" "${EPICS_BASE_DIR}"; then
         _red "Failed to write ${module_name} RELEASE.local"
         return 1
     fi
 
-    _cyan "=== Building ${module_name} ===\n"
-    make 2>&1 | tee "${module_src_path}/make-${module_name}-${NOW}.log"
-    if [ $? -ne 0 ]; then
+    _cyan "=== Building ${module_name} ==="
+    if ! make 2>&1 | tee "${module_src_path}/make-${module_name}-${NOW}.log"; then
         _red "${module_name} build failed. Check log for details."
         return 1
     fi
-    _green "=== ${module_name} installed successfully ===\n"
+    _green "=== ${module_name} installed successfully ==="
     return 0
 }
 
 
-to_bashrc() {
-    echo "$1" >> ${HOME}/.bashrc
+append_env_line() {
+    local target_file="$1"
+    local line="$2"
+    printf '%s\n' "$line" >> "$target_file"
 }
 
 install_epics() {
@@ -476,7 +504,6 @@ install_epics() {
     _cyan "Downloads will be in: ${EPICS_DOWNLOADS_DIR}"
     _magenta "===============================================\n"
 
-    local RAM_BUILD_DIR=""
     if [ "${BUILD_IN_RAM:-false}" = true ]; then
         RAM_BUILD_DIR="/dev/shm/epics_build_R${EPICS_VERSION}_${NOW}"
         _cyan "Setting up RAM build directory: ${RAM_BUILD_DIR}"
@@ -489,10 +516,12 @@ install_epics() {
         fi
 
         ln -sfn "${RAM_BUILD_DIR}" "${EPICS_TOP_DIR}"
+        RAM_BUILD_ACTIVE=true
         _green "Linked ${EPICS_TOP_DIR} -> ${RAM_BUILD_DIR} (all build I/O routed to RAM)"
 
-        # Clean up symlink and temporary directory if interrupted
-        trap 'if [ -L "${EPICS_TOP_DIR}" ]; then rm -f "${EPICS_TOP_DIR}"; fi; rm -rf "${RAM_BUILD_DIR}"; _red "\nBuild interrupted. Cleaned up RAM disk."; exit 1' INT TERM
+        # Clean up symlink and temporary directory on failure or interruption
+        trap 'cleanup_ram_build' EXIT
+        trap 'cleanup_ram_build; exit 130' INT TERM
     fi
 
     # create necessary directories
@@ -531,7 +560,7 @@ install_epics() {
     if [[ "$(get_module_selection "${MRFIOC2_NAME}")" == "Y" && "$(get_module_selection "${DEVLIB2_NAME}")" == "N" ]]; then
         _cyan "mrfioc2 depends on devlib2. Auto-enabling devlib2 installation."
         for i in "${!MODULE_KEYS[@]}"; do
-            if [[ "${MODULE_KEYS[$i]}" == ${DEVLIB2_NAME} ]]; then
+            if [[ "${MODULE_KEYS[$i]}" == "${DEVLIB2_NAME}" ]]; then
                 MODULE_SELECTIONS[$i]="Y"
                 break
             fi
@@ -588,12 +617,12 @@ install_epics() {
 
 
     # Install devlib2 if selected
+    local DEVLIB2_SRC_PATH="${EPICS_MODULE_DIR}/${DEVLIB2_FOLDER_NAME}"
     if [[ "$(get_module_selection "${DEVLIB2_NAME}")" == "Y" ]]; then
         # Check if devlib2 is already installed
-        local DEVLIB2_SRC_PATH="${EPICS_MODULE_DIR}/${DEVLIB2_FOLDER_NAME}"
         file_after_make="${DEVLIB2_SRC_PATH}/dbd/epicspci.dbd"
         if ! is_module_installed "${DEVLIB2_NAME}"  "${DEVLIB2_SRC_PATH}" "${file_after_make}"; then
-            module_src_prep "${DEVLIB2_NAME}" "${DEVLIB2_VERSION}" "${DEVLIB2_ARCHIVE_NAME}" "${DEVLIB2_FOLDER_NAME}" "${DEVLIB2_DOWNLOAD_URL}" || { _red "Failed to prepare ${DEVLIB2_NAME} source. Aborting."; exit 1; }
+            module_src_prep "${DEVLIB2_NAME}" "${DEVLIB2_ARCHIVE_NAME}" "${DEVLIB2_FOLDER_NAME}" "${DEVLIB2_DOWNLOAD_URL}" || { _red "Failed to prepare ${DEVLIB2_NAME} source. Aborting."; exit 1; }
             module_src_build "${DEVLIB2_NAME}" "${DEVLIB2_SRC_PATH}" || { _red "Failed to build ${DEVLIB2_NAME}. Aborting."; exit 1; }
         fi
     fi
@@ -605,10 +634,10 @@ install_epics() {
         local MRFIOC2_SRC_PATH="${EPICS_MODULE_DIR}/${MRFIOC2_FOLDER_NAME}"
         file_after_make="${MRFIOC2_SRC_PATH}/dbd/mrf.dbd"
         if ! is_module_installed "${MRFIOC2_NAME}"  "${MRFIOC2_SRC_PATH}" "${file_after_make}"; then
-            module_src_prep "${MRFIOC2_NAME}" "${MRFIOC2_VERSION}" "${MRFIOC2_ARCHIVE_NAME}" "${MRFIOC2_FOLDER_NAME}" "${MRFIOC2_DOWNLOAD_URL}" || { _red "Failed to prepare ${MRFIOC2_NAME} source. Aborting."; exit 1; }
+            module_src_prep "${MRFIOC2_NAME}" "${MRFIOC2_ARCHIVE_NAME}" "${MRFIOC2_FOLDER_NAME}" "${MRFIOC2_DOWNLOAD_URL}" || { _red "Failed to prepare ${MRFIOC2_NAME} source. Aborting."; exit 1; }
             # extra setup
             cd "${MRFIOC2_SRC_PATH}" || { _red "Failed to cd to ${MRFIOC2_NAME} source."; exit 1; }
-            echo "DEVLIB2=${DEVLIB2_SRC_PATH}" >> configure/RELEASE.local
+            set_config_var "configure/RELEASE.local" "DEVLIB2" "${DEVLIB2_SRC_PATH}"
             module_src_build "${MRFIOC2_NAME}" "${MRFIOC2_SRC_PATH}" || { _red "Failed to build ${MRFIOC2_NAME}. Aborting."; exit 1; }
         fi
     fi
@@ -620,7 +649,7 @@ install_epics() {
         local SEQUENCER_SRC_PATH="${EPICS_MODULE_DIR}/${SEQUENCER_FOLDER_NAME}"
         file_after_make="${SEQUENCER_SRC_PATH}/lib/${EPICS_HOST_ARCH}/libseq.a"
         if ! is_module_installed "${SEQUENCER_NAME}"  "${SEQUENCER_SRC_PATH}" "${file_after_make}"; then
-            module_src_prep "${SEQUENCER_NAME}" "${SEQUENCER_VERSION}" "${SEQUENCER_ARCHIVE_NAME}" "${SEQUENCER_FOLDER_NAME}" "${SEQUENCER_DOWNLOAD_URL}" || { _red "Failed to prepare ${SEQUENCER_NAME} source. Aborting."; exit 1; }
+            module_src_prep "${SEQUENCER_NAME}" "${SEQUENCER_ARCHIVE_NAME}" "${SEQUENCER_FOLDER_NAME}" "${SEQUENCER_DOWNLOAD_URL}" || { _red "Failed to prepare ${SEQUENCER_NAME} source. Aborting."; exit 1; }
             module_src_build "${SEQUENCER_NAME}" "${SEQUENCER_SRC_PATH}" || { _red "Failed to build ${SEQUENCER_NAME}. Aborting."; exit 1; }
         fi
     fi
@@ -631,10 +660,10 @@ install_epics() {
         local IOCSTATS_SRC_PATH="${EPICS_MODULE_DIR}/${IOCSTATS_FOLDER_NAME}"
         file_after_make="${IOCSTATS_SRC_PATH}/lib/${EPICS_HOST_ARCH}/libdevIocStats.a"
         if ! is_module_installed "${IOCSTATS_NAME}"  "${IOCSTATS_SRC_PATH}" "${file_after_make}"; then
-            module_src_prep "${IOCSTATS_NAME}" "${IOCSTATS_VERSION}" "${IOCSTATS_ARCHIVE_NAME}" "${IOCSTATS_FOLDER_NAME}" "${IOCSTATS_DOWNLOAD_URL}" || { _red "Failed to prepare ${IOCSTATS_NAME} source. Aborting."; exit 1; }
+            module_src_prep "${IOCSTATS_NAME}" "${IOCSTATS_ARCHIVE_NAME}" "${IOCSTATS_FOLDER_NAME}" "${IOCSTATS_DOWNLOAD_URL}" || { _red "Failed to prepare ${IOCSTATS_NAME} source. Aborting."; exit 1; }
             # extra setup
             cd "${IOCSTATS_SRC_PATH}" || { _red "Failed to cd to ${IOCSTATS_NAME} source."; exit 1; }
-            echo "MAKE_TEST_IOC_APP=NO" >> configure/RELEASE.local
+            set_config_var "configure/RELEASE.local" "MAKE_TEST_IOC_APP" "NO"
             module_src_build "${IOCSTATS_NAME}" "${IOCSTATS_SRC_PATH}" || { _red "Failed to build ${IOCSTATS_NAME}. Aborting."; exit 1; }
         fi
     fi
@@ -645,14 +674,14 @@ install_epics() {
         local ASYN_SRC_PATH="${EPICS_MODULE_DIR}/${ASYN_FOLDER_NAME}"
         file_after_make="${ASYN_SRC_PATH}/lib/${EPICS_HOST_ARCH}/libasyn.a"
         if ! is_module_installed "${ASYN_NAME}"  "${ASYN_SRC_PATH}" "${file_after_make}"; then
-            module_src_prep "${ASYN_NAME}" "${ASYN_VERSION}" "${ASYN_ARCHIVE_NAME}" "${ASYN_FOLDER_NAME}" "${ASYN_DOWNLOAD_URL}" || { _red "Failed to prepare ${ASYN_NAME} source. Aborting."; exit 1; }
+            module_src_prep "${ASYN_NAME}" "${ASYN_ARCHIVE_NAME}" "${ASYN_FOLDER_NAME}" "${ASYN_DOWNLOAD_URL}" || { _red "Failed to prepare ${ASYN_NAME} source. Aborting."; exit 1; }
             # extra setup
             cd "${ASYN_SRC_PATH}" || { _red "Failed to cd to ${ASYN_NAME} source."; exit 1; }
-            echo "SUPPORT=${EPICS_MODULE_DIR}" >> configure/RELEASE.local
+            set_config_var "configure/RELEASE.local" "SUPPORT" "${EPICS_MODULE_DIR}"
             case ${EPICS_HOST_ARCH} in
                 linux*)
                     _cyan "Enabling TIRPC on Linux..."
-                    echo "TIRPC=YES" >> configure/CONFIG_SITE.local
+                    set_config_var "configure/CONFIG_SITE.local" "TIRPC" "YES"
                 ;;
             esac
             module_src_build "${ASYN_NAME}" "${ASYN_SRC_PATH}" || { _red "Failed to build ${ASYN_NAME}. Aborting."; exit 1; }
@@ -660,41 +689,60 @@ install_epics() {
     fi
 
     if [ "${BUILD_IN_RAM:-false}" = true ] && [ -n "${RAM_BUILD_DIR}" ]; then
+        local staging_dir="${EPICS_TOP_DIR}.staging-${NOW}"
         _magenta "==============================================="
         _cyan "=== Syncing EPICS build from RAM (/dev/shm) to disk ==="
-        _yellow "Removing symlink and copying compiled files to ${EPICS_TOP_DIR}..."
+        _yellow "Copying compiled files to ${staging_dir}..."
+        if ! cp -a "${RAM_BUILD_DIR}" "${staging_dir}"; then
+            rm -rf "${staging_dir}"
+            _red "Failed to copy RAM build to disk. Keeping ${RAM_BUILD_DIR} intact for manual recovery."
+            RAM_BUILD_ACTIVE=false
+            trap - EXIT INT TERM
+            exit 1
+        fi
         rm -f "${EPICS_TOP_DIR}"
-        cp -a "${RAM_BUILD_DIR}" "${EPICS_TOP_DIR}"
+        if ! mv "${staging_dir}" "${EPICS_TOP_DIR}"; then
+            _red "Failed to move ${staging_dir} into ${EPICS_TOP_DIR}. Keeping ${RAM_BUILD_DIR} intact."
+            RAM_BUILD_ACTIVE=false
+            trap - EXIT INT TERM
+            exit 1
+        fi
         _green "Build files successfully saved to disk."
         _yellow "Cleaning up RAM disk directory ${RAM_BUILD_DIR}..."
+        RAM_BUILD_ACTIVE=false
+        trap - EXIT INT TERM
         rm -rf "${RAM_BUILD_DIR}"
-        trap - INT TERM
         _green "RAM disk cleaned up successfully."
-        _magenta "===============================================\n"
+        _magenta "==============================================="
+        printf '\n'
     fi
 
-    _cyan "=== EPICS Installation Script Finished ===\n"
+    _cyan "=== EPICS Installation Script Finished ==="
     _cyan "EPICS Base Version: ${EPICS_VERSION}"
     _cyan "Installed to: ${EPICS_TOP_DIR}"
-    _cyan "Remember to set up your environment variables to use this EPICS installation.\n"
+    _cyan "Remember to set up your environment variables to use this EPICS installation."
 
-    read -e -p "Do you want to set up EPICS ENVs now? (Y/N): " yn_choice
+    local env_target_file="${HOME}/.bashrc"
+    if [ -d "${HOME}/.config/common" ]; then
+        env_target_file="${HOME}/.config/common/local.sh"
+    fi
+
+    read -e -p "Do you want to append EPICS ENVs to ${env_target_file}? (Y/N): " yn_choice
     yn_choice=$(echo "${yn_choice}" | tr '[:lower:]' '[:upper:]')
     if [[ "$yn_choice" == "Y" ]]; then
-        if grep -q "EPICS_BASE_DIR" ${HOME}/.bashrc; then
-            _yellow "EPICS environment variables already exist in ${HOME}/.bashrc, skipping."
+        if [ -f "${env_target_file}" ] && grep -q "EPICS_BASE_DIR" "${env_target_file}"; then
+            _yellow "EPICS environment variables already exist in ${env_target_file}, skipping."
         else
-            # add env to bashrc
-            _cyan "add EPICS env to ${HOME}/.bashrc"
-            to_bashrc ""
-            to_bashrc "export EPICS_BASE_DIR=${EPICS_BASE_DIR}"
-            to_bashrc "export EPICS_HOST_ARCH=${EPICS_HOST_ARCH}"
-            to_bashrc "export EPICS_IOCSH_HISTFILE=''"
-            to_bashrc "alias cdb='cd ${EPICS_BASE_DIR}'"
-            to_bashrc "alias cdm='cd ${EPICS_MODULE_DIR}'"
-            to_bashrc "alias cdi='cd ${EPICS_IOC_DIR}'"
-            to_bashrc "export PATH=${EPICS_EXTENSIONS_DIR}/bin/${EPICS_HOST_ARCH}:${EPICS_BASE_DIR}/bin/${EPICS_HOST_ARCH}:\${PATH}"
-            to_bashrc ""
+            _cyan "Adding EPICS env to ${env_target_file}"
+            append_env_line "${env_target_file}" ""
+            append_env_line "${env_target_file}" "export EPICS_BASE_DIR=${EPICS_BASE_DIR}"
+            append_env_line "${env_target_file}" "export EPICS_HOST_ARCH=${EPICS_HOST_ARCH}"
+            append_env_line "${env_target_file}" "export EPICS_IOCSH_HISTFILE=''"
+            append_env_line "${env_target_file}" "alias cdb='cd ${EPICS_BASE_DIR}'"
+            append_env_line "${env_target_file}" "alias cdm='cd ${EPICS_MODULE_DIR}'"
+            append_env_line "${env_target_file}" "alias cdi='cd ${EPICS_IOC_DIR}'"
+            append_env_line "${env_target_file}" "export PATH=${EPICS_EXTENSIONS_DIR}/bin/${EPICS_HOST_ARCH}:${EPICS_BASE_DIR}/bin/${EPICS_HOST_ARCH}:\${PATH}"
+            append_env_line "${env_target_file}" ""
         fi
     fi
 }
@@ -705,7 +753,7 @@ check_ram_disk() {
         return 1
     fi
     local avail_kb
-    avail_kb=$(df -k /dev/shm 2>/dev/null | awk 'NR==2 {print $4}')
+    avail_kb=$(df -Pk /dev/shm 2>/dev/null | awk 'NR==2 {print $4}')
     if [ -n "$avail_kb" ]; then
         local avail_mb=$((avail_kb / 1024))
         _cyan "Available memory in /dev/shm: ${avail_mb} MB"

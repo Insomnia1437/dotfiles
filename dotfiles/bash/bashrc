@@ -8,10 +8,9 @@ RESET="\[\033[0m\]"
 BOLD_BLUE="\[\033[1;34m\]"
 MAGENTA="\[\033[0;35m\]"
 BOLD_GREEN="\[\033[1;32m\]"
-BOLD_WHITE="\[\033[1;37m\]"
 BOLD_YELLOW="\[\033[1;33m\]"
 
-PS1="${BOLD_BLUE}\u${MAGENTA} @ ${BOLD_GREEN}\h ${BOLD_WHITE}in  ${BOLD_YELLOW}\w ${BOLD_WHITE}[\A]\n${BOLD_YELLOW}\$ ${RESET}"
+PS1="${BOLD_BLUE}\u${MAGENTA} @ ${BOLD_GREEN}\h ${RESET}in ${BOLD_YELLOW}\w ${RESET}[\A]\n${BOLD_YELLOW}\$ ${RESET}"
 
 export HISTFILE=~/.bash_history
 export HISTSIZE=50000
@@ -19,7 +18,9 @@ export HISTFILESIZE=100000
 export HISTCONTROL=ignoreboth:erasedups
 shopt -s histappend
 export HISTTIMEFORMAT="%F %T "
-PROMPT_COMMAND="history -a"
+PROMPT_COMMAND="history -a${PROMPT_COMMAND:+; ${PROMPT_COMMAND}}"
 
 # load my own configuration
-source ~/.config/common/init.sh
+if [ -r ~/.config/common/init.sh ]; then
+    source ~/.config/common/init.sh
+fi

@@ -7,12 +7,10 @@ set $up k
 set $right l
 set $term alacritty
 
-# Recommends: rofi-wayland
-set $rofi_cmd rofi \
-        -terminal '$term'
-set $menu $rofi_cmd -show combi -combi-modes drun#run -modes combi
+# Prefer rofi (rofi-wayland), fall back to wmenu-run when rofi is absent.
+set $menu if command -v rofi >/dev/null 2>&1; then exec rofi -terminal '$term' -show combi -combi-modes drun#run -modes combi; else exec wmenu-run; fi
 
-output * bg ${XDG_CONFIG_HOME:-$HOME/.config}/sway/backgrounds/bliss_windows.jpeg fill
+output * bg ~/.config/sway/backgrounds/bliss_windows.jpeg fill
 
 font pango:sans 10
 default_border pixel 2
@@ -133,7 +131,7 @@ bindsym XF86MonBrightnessUp exec brightnessctl set 5%+
 bindsym XF86MonBrightnessDown exec brightnessctl set 5%-
 
 # need grim slurp wl-clipboard
-bindsym Print exec grim ~/Pictures/screenshot-$(date +'%Y%m%d-%H%M%S').png
+bindsym Print exec mkdir -p ~/Pictures && grim ~/Pictures/screenshot-$(date +'%Y%m%d-%H%M%S').png
 bindsym Shift+Print exec grim -g "$(slurp)" - | wl-copy
 
 mode "resize" {
@@ -150,5 +148,4 @@ mode "resize" {
 }
 bindsym $mod+r mode "resize"
 
-# include '$(/usr/libexec/sway/layered-include "/usr/share/sway/config.d/*.conf" "/etc/sway/config.d/*.conf" "${XDG_CONFIG_HOME:-$HOME/.config}/sway/config.d/*.conf")'
-include '$(/usr/libexec/sway/layered-include "${XDG_CONFIG_HOME:-$HOME/.config}/sway/config.d/*.conf")'
+include ~/.config/sway/config.d/*.conf

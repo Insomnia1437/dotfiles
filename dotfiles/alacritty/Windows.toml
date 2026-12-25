@@ -6,7 +6,8 @@ decorations = "full"
 opacity = 1.0
 
 [terminal.shell]
-program = "C:\\Windows\\System32\\wsl.exe ~"
+program = "C:\\Windows\\System32\\wsl.exe"
+args = ["~"]
 
 [window.dimensions]
 columns = 100
@@ -86,6 +87,7 @@ blue = '#1E66F5' # blue
 magenta = '#EA76CB' # pink
 cyan = '#179299' # teal
 white = '#ACB0BE' # surface2
+
 
 # Bright colors
 [colors.bright]

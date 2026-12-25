@@ -5,7 +5,9 @@
 [user]
     email = {{@@ GITLAB_EMAIL @@}}
     name = {{@@ GITLAB_NAME @@}}
+{%@@ if USE_GPG == "YES" @@%}
     signingkey = {{@@ GPG_KEY_GITLAB @@}}
 
 [commit]
     gpgsign = false
+{%@@ endif @@%}

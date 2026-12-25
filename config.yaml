@@ -27,14 +27,15 @@ config:
 variables:
   HOME: "{{@@ env['HOME'] @@}}"
   INSTALL_HOME: "{{@@ env['HOME'] @@}}"
-  REPO_HOME: "{{@@ env['PWD'] @@}}"
-  REPO_SCRIPT_PATH: "{{@@ env['PWD'] @@}}/scripts"
+  REPO_HOME: "{{@@ _dotdrop_dotpath @@}}/.."
+  REPO_SCRIPT_PATH: "{{@@ _dotdrop_dotpath @@}}/../scripts"
   GIT_EMAIL_B64: "c2Rjc3dkQGdtYWlsLmNvbQ=="
   GIT_NAME_B64: "RFc="
   GITLAB_EMAIL_B64: "ZGkud2FuZ0BrZWsuanA="
   SITE: "personal"
   PLATFORM_OVERRIDE: ""
   IS_WSL: "NO"
+  IS_MACOS: "NO"
   USE_PROXY: "NO"
   PROXY: ""
   NO_PROXY: "localhost"
@@ -51,10 +52,9 @@ variables:
 
 dynvariables:
   # USER: "echo $USER"
-  TMUX_VERSION: tmux -V | cut -f 2 -d " "
   GIT_HASCONFIG_REMOTE_URL: >-
     git --version | awk '{ split($3, v, "."); if (v[1] > 2 || (v[1] == 2 && v[2] >= 36)) print "YES"; else print "NO" }'
-  EPICS_HOST_ARCH: bash {{@@ REPO_SCRIPT_PATH @@}}/epics_host_arch.sh
+  PINENTRY_MAC: command -v pinentry-mac || true
   GIT_EMAIL: echo "{{@@ GIT_EMAIL_B64 @@}}" | base64 --decode
   GIT_NAME: echo "{{@@ GIT_NAME_B64 @@}}" | base64 --decode
   GITLAB_EMAIL: echo "{{@@ GITLAB_EMAIL_B64 @@}}" | base64 --decode
@@ -64,6 +64,8 @@ uservariables:
   # GIT_EMAIL: "git_email"
   # GIT_NAME: "git_name"
 actions:
+  pre:
+    install_oh_my_zsh: "{{@@ INSTALL_GIT_SH @@}} https://github.com/robbyrussell/oh-my-zsh.git {{@@ INSTALL_HOME @@}}/.oh-my-zsh"
   post:
     check_local_sh: test -e {{@@ INSTALL_HOME @@}}/.config/common/local.sh || touch {{@@ INSTALL_HOME @@}}/.config/common/local.sh
     check_tcsh_local_sh: test -e {{@@ INSTALL_HOME @@}}/.tcshrc.local || touch {{@@ INSTALL_HOME @@}}/.tcshrc.local
@@ -71,7 +73,6 @@ actions:
     install_ssh_config: bash {{@@ REPO_SCRIPT_PATH @@}}/install_ssh_config.sh {{@@ INSTALL_HOME @@}}
     secure_gnupg_dir: bash {{@@ REPO_SCRIPT_PATH @@}}/secure_gnupg_dir.sh {{@@ INSTALL_HOME @@}}
     install_tpm: "{{@@ INSTALL_GIT_SH @@}} https://github.com/tmux-plugins/tpm {{@@ INSTALL_HOME @@}}/.tmux/plugins/tpm"
-    install_oh_my_zsh: "{{@@ INSTALL_GIT_SH @@}} https://github.com/robbyrussell/oh-my-zsh.git {{@@ INSTALL_HOME @@}}/.oh-my-zsh"
     install_fzf: >-
       bash "{{@@ REPO_SCRIPT_PATH @@}}/install_fzf.sh"
       "{{@@ INSTALL_HOME @@}}" "{{@@ FZF_VERSION @@}}"
@@ -79,8 +80,6 @@ actions:
     install_zsh_autosuggestions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-autosuggestions {{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/plugins/zsh-autosuggestions"
     install_zsh_completions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-completions {{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/plugins/zsh-completions"
     install_zsh_syntax_highlighting: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-syntax-highlighting {{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
-    install_pyenv: "{{@@ INSTALL_GIT_SH @@}} https://github.com/pyenv/pyenv.git {{@@ INSTALL_HOME @@}}/.pyenv"
-    install_pyenv_virtualenv: "{{@@ INSTALL_GIT_SH @@}} https://github.com/pyenv/pyenv-virtualenv.git {{@@ INSTALL_HOME @@}}/.pyenv/plugins/pyenv-virtualenv"
 
 dotfiles:
   d_common:
@@ -90,13 +89,6 @@ dotfiles:
     ignore_missing_in_dotdrop: true
     actions:
       - check_local_sh
-  f_pyenv:
-    src: pyenv/pyenv.sh
-    dst: "{{@@ INSTALL_HOME @@}}/.pyenv.sh"
-    chmod: "744"
-    actions:
-      - install_pyenv
-      - install_pyenv_virtualenv
   f_gitconfig:
     src: git/gitconfig
     dst: "{{@@ INSTALL_HOME @@}}/.gitconfig"
@@ -162,14 +154,20 @@ dotfiles:
   f_zshtheme:
     src: zsh/sdcswd.zsh-theme
     dst: "{{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/themes/sdcswd.zsh-theme"
+    actions:
+      - install_oh_my_zsh
   f_dotdrop_zsh_comp:
     src: zsh/_dotdrop.sh-completion.zsh
     dst: "{{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/completions/_dotdrop.sh-completion.zsh"
     link: absolute
+    actions:
+      - install_oh_my_zsh
   f_zsh_syntax_highlighting:
     src: zsh/catppuccin_latte-zsh-syntax-highlighting.zsh
     dst: "{{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/themes/catppuccin_latte-zsh-syntax-highlighting.zsh"
     link: absolute
+    actions:
+      - install_oh_my_zsh
   f_bashrc:
     src: bash/bashrc
     dst: "{{@@ INSTALL_HOME @@}}/.bashrc"
@@ -252,7 +250,7 @@ dotfiles:
   f_editorconfig:
     src: misc/editorconfig
     dst: "{{@@ INSTALL_HOME @@}}/.editorconfig"
-    chmod: "600"
+    chmod: "644"
 
 profiles:
   # Reusable bundles and features. Install target-* profiles directly.
@@ -417,5 +415,6 @@ profiles:
       - feature-alacritty
       - feature-gpg
     variables:
+      IS_MACOS: "YES"
       USE_NERD_FONT: "YES"
       ALACRITTY_STARTUP_MODE: "Maximized"

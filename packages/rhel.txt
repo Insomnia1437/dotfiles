@@ -35,4 +35,3 @@ wget
 xz
 zip
 zsh
-python3-pip

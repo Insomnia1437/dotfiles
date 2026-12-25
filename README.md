@@ -23,6 +23,11 @@ sudo apt-get update
 xargs -a packages/debian.txt sudo apt-get install -y
 ```
 
+##### Ubuntu
+```shell
+cat packages/debian.txt packages/ubuntu.txt | xargs sudo apt-get install -y
+```
+
 ##### Raspberry Pi OS
 ```shell
 cat packages/debian.txt packages/raspi.txt | xargs sudo apt-get install -y
@@ -82,7 +87,7 @@ ENV_DIR=~/.local/share/dotdrop-venv ./dotdrop.sh install -p target-default-cli
 ```shell
 # init submodule
 $ git submodule update --init --recursive
-# reset submodule to parent"s version
+# reset submodule to parent's version
 $ git submodule update --checkout dotdrop
 # update submodule to upstream's latest version
 $ git submodule update --remote dotdrop
@@ -109,10 +114,12 @@ layers:
 
 - `bundle-*`: a collection of baseline dotfiles
 - `feature-*`: optional tools or capabilities
-- `platform-*`: operating-system environments
 - `desktop-*`: desktop environments
 - `site-*`: site-specific settings such as the Linac environment
 - `target-*`: final deployment targets
+
+OS/distribution differences are detected automatically at shell startup via
+`dotfiles/common/runtime-platform.sh` and `dotfiles/common/platform.d/`.
 
 Current targets:
 
@@ -125,6 +132,7 @@ target-linac
 target-desktop-xfce
 target-desktop-kde
 target-desktop-sway
+target-desktop-gnome
 target-desktop-lxde
 target-macos
 ```
@@ -146,6 +154,7 @@ Package lists used when bootstrapping a new machine are stored under
 ```text
 packages/Brewfile
 packages/debian.txt
+packages/ubuntu.txt
 packages/raspi.txt
 packages/arch.txt
 packages/fedora-sway.txt
@@ -154,7 +163,7 @@ packages/rhel-epel.txt
 ```
 
 ### Themes
-As I fee discomfort when looking at a dark background, so I decide to gradually migrate to [Catppuccin Latte](https://github.com/catppuccin/catppuccin) theme for all my environments.
+As I feel discomfort when looking at a dark background, so I decide to gradually migrate to [Catppuccin Latte](https://github.com/catppuccin/catppuccin) theme for all my environments.
 
 ### How to know your keymap:
 
@@ -189,12 +198,10 @@ check it using
 - [catppuccin/catppuccin](https://github.com/catppuccin/catppuccin)
 - [gpakosz/.vim](https://github.com/gpakosz/.vim)
 - [Bash-it/bash-it](https://github.com/Bash-it/bash-it)
-- [alacritty/alacritty-them](https://github.com/alacritty/alacritty-theme)
+- [alacritty/alacritty-theme](https://github.com/alacritty/alacritty-theme)
 - [alacritty/alacritty](https://github.com/alacritty/alacritty)
 - [robbyrussell/oh-my-zsh](https://github.com/robbyrussell/oh-my-zsh)
 - [zsh-users/zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
 - [zsh-users/zsh-completions](https://github.com/zsh-users/zsh-completions)
 - [zsh-users/zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting)
 - [zsh-users/zsh-history-substring-search](https://github.com/zsh-users/zsh-history-substring-search)
-- [pyenv/pyenv](https://github.com/pyenv/pyenv)
-- [pyenv/pyenv-virtualenv](https://github.com/pyenv/pyenv-virtualenv)

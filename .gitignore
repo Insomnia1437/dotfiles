@@ -2,4 +2,4 @@
 .vscode/
 .atom/
 uservariables.yaml
-~/dotfiles/common/local*
+dotfiles/common/local*

@@ -179,13 +179,13 @@ if has("gui_running")
 endif
 
 if exists("+relativenumber")
-  if v:version >= 400
+  if v:version >= 704
     set number
   endif
   set relativenumber  " show relative line numbers
   set numberwidth=3   " narrow number column
   " cycles between relative / absolute / no numbering
-  if v:version >= 400
+  if v:version >= 704
     function! RelativeNumberToggle()
       if (&number == 1 && &relativenumber == 1)
         set nonumber
@@ -248,19 +248,6 @@ endif
 
 if has("statusline")
 
-  function! StatusLineUTF8()
-    try
-      let p = getpos('.')
-      redir => utf8seq
-      sil normal! g8
-      redir End
-      call setpos('.', p)
-      return substitute(matchstr(utf8seq, '\x\+ .*\x'), '\<\x\x', '0x\U&', 'g')
-    catch
-      return '?'
-    endtry
-  endfunction
-
   function! StatusLineFileEncoding()
     return has("multi_byte") && strlen(&fenc) ? &fenc : ''
   endfunction
@@ -270,8 +257,7 @@ if has("statusline")
   endfunction
 
   function! StatusLineCWD()
-    let l:pwd = exists('$PWD') ? $PWD : getcwd()
-    return substitute(fnamemodify(l:pwd, ':~'), '\(\~\?/[^/]*/\).*\(/.\{20\}\)', '\1...\2', '')
+    return substitute(fnamemodify(getcwd(), ':~'), '\(\~\?/[^/]*/\).*\(/.\{20\}\)', '\1...\2', '')
   endfunction
 
   set laststatus=2  " always show a status line
@@ -311,7 +297,6 @@ if has("statusline")
   set statusline+=\                              " separator
   set statusline+=%#Statement#
   set statusline+=[U+\%04B]                      " Unicode code point
-  set statusline+=[%{StatusLineUTF8()}]          " UTF8 sequence
   set statusline+=\ \|\                          " separator
   set statusline+=%#Comment#
   set statusline+=line\ %5l/%L\                  " line number / number of lines
@@ -405,6 +390,7 @@ if has("autocmd")
     "autocmd BufWritePre * :%s/\s\+$//e " remove trailing spaces before saving
   augroup END
   augroup restore_cursor
+    autocmd!
     " restore cursor position to last position upon file reopen
     autocmd BufReadPost * if line("'\"") > 0 && line("'\"") <= line("$") | execute "normal! g`\"" | endif
   augroup END
@@ -570,8 +556,15 @@ noremap Y y$
 
 " inverts paste mode
 nnoremap <silent> <leader>pp :set paste! paste?<CR>
-" same in insert mode
-set pastetoggle=<leader>pp
+" same in insert mode (let expands mapleader; :set does not)
+if exists('+pastetoggle')
+  let &pastetoggle = mapleader . 'pp'
+endif
+
+" Respect ~/.editorconfig on Vim 9.1+
+if v:version >= 901
+  silent! packadd editorconfig
+endif
 
 function! Preserve(command)
   let l:search=@/

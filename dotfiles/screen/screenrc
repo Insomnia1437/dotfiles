@@ -2,10 +2,10 @@
 defutf8 on
 chdir # the default dir is home directory
 startup_message off	# do not display the startup message
-term xterm
+term screen-256color
 altscreen on
 vbell off # disable the bell
-defscrollback 1000
+defscrollback 10000
 
 # ways to get the bindkey code:
 #	* cat > /dev/null

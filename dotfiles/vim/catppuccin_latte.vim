@@ -1,6 +1,6 @@
 " Name: catppuccin_latte.vim
 
-set background=dark
+set background=light
 hi clear
 
 if exists('syntax on')
@@ -39,6 +39,17 @@ let s:base = "#EFF1F5"
 let s:mantle = "#E6E9EF"
 let s:crust = "#DCE0E8"
 
+let s:cterm_map = {
+  \ "NONE": "NONE",
+  \ "#DC8A78": "174", "#DD7878": "174", "#EA76CB": "170", "#8839EF": "99",
+  \ "#D20F39": "161", "#E64553": "167", "#FE640B": "202", "#DF8E1D": "172",
+  \ "#40A02B": "70",  "#179299": "30",  "#04A5E5": "38",  "#209FB5": "37",
+  \ "#1E66F5": "27",  "#7287FD": "69",
+  \ "#4C4F69": "59",  "#5C5F77": "60",  "#6C6F85": "60",  "#7C7F93": "102",
+  \ "#8C8FA1": "103", "#9CA0B0": "145", "#ACB0BE": "145", "#BCC0CC": "250",
+  \ "#CCD0DA": "252", "#EFF1F5": "255", "#E6E9EF": "254", "#DCE0E8": "253",
+  \ }
+
 function! s:hi(group, guisp, guifg, guibg, gui, cterm)
   let cmd = ""
   if a:guisp != ""
@@ -46,9 +57,15 @@ function! s:hi(group, guisp, guifg, guibg, gui, cterm)
   endif
   if a:guifg != ""
     let cmd = cmd . " guifg=" . a:guifg
+    if has_key(s:cterm_map, a:guifg)
+      let cmd = cmd . " ctermfg=" . s:cterm_map[a:guifg]
+    endif
   endif
   if a:guibg != ""
     let cmd = cmd . " guibg=" . a:guibg
+    if has_key(s:cterm_map, a:guibg)
+      let cmd = cmd . " ctermbg=" . s:cterm_map[a:guibg]
+    endif
   endif
   if a:gui != ""
     let cmd = cmd . " gui=" . a:gui

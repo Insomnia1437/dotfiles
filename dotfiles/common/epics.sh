@@ -5,20 +5,27 @@ if [[ -n $2 ]]; then
 else
     EPICS_ROOT=${HOME}
 fi
-old_epics_version=${EPICS_VERSION}
-if [[ -n old_epics_version ]]; then
-# to match the colon. Should colon be escaped?
-    old_path1="${EPICS_ROOT}/epics/${old_epics_version}/base/bin/${EPICS_HOST_ARCH}\(:\)\{0,1\}"
-    old_path2="${EPICS_ROOT}/epics/${old_epics_version}/extensions/bin/${EPICS_HOST_ARCH}\(:\)\{0,1\}"
-    old_path3="${EPICS_ROOT}/epics/${old_epics_version}/base/lib/${EPICS_HOST_ARCH}\(:\)\{0,1\}"
-    # remove old path for epics base and extesion
-    # use "#" for sed to avoid escape of "/"
-    export  PATH=$(echo ${PATH} | sed "s#${old_path1}##g")
-    export  PATH=$(echo ${PATH} | sed "s#${old_path2}##g")
-    #export  LD_LIBRARY_PATH=$(echo ${LD_LIBRARY_PATH} | sed "s#${old_path3}##g")
+old_epics_version="${EPICS_VERSION:-}"
+if [[ -n "$old_epics_version" ]]; then
+    old_path1="${EPICS_BASE:+${EPICS_BASE}/bin/${EPICS_HOST_ARCH}}"
+    old_path1="${old_path1:-${EPICS_ROOT}/epics/${old_epics_version}/base/bin/${EPICS_HOST_ARCH}}"
+    old_path2="${EPICS_EXTENSIONS:+${EPICS_EXTENSIONS}/bin/${EPICS_HOST_ARCH}}"
+    old_path2="${old_path2:-${EPICS_ROOT}/epics/${old_epics_version}/extensions/bin/${EPICS_HOST_ARCH}}"
+    new_PATH=""
+    rest_PATH="${PATH}:"
+    while [[ -n "$rest_PATH" ]]; do
+        entry="${rest_PATH%%:*}"
+        rest_PATH="${rest_PATH#*:}"
+        if [[ "$entry" != "$old_path1" && "$entry" != "$old_path2" && -n "$entry" ]]; then
+            new_PATH="${new_PATH:+${new_PATH}:}${entry}"
+        fi
+    done
+    PATH="$new_PATH"
+    export PATH
     # keep the environment clean
-    unset old_epics_version old_path1 old_path2 old_path3
+    unset old_path1 old_path2 new_PATH rest_PATH entry
 fi
+unset old_epics_version
 
 if [[ $1 = R3* || $1 = R7* ]]; then
     EPICS_VERSION=$1
@@ -28,10 +35,13 @@ else
     EPICS_VERSION="R7.0.8"
 fi
 
-if [[ ${EPICS_VERSION} == R3.15* ]] && [[ ${EPICS_HOST_ARCH} == "linux-aarch64" ]]; then
+_EPICS_ORIG_HOST_ARCH="${_EPICS_ORIG_HOST_ARCH:-$EPICS_HOST_ARCH}"
+if [[ ${EPICS_VERSION} == R3.15* ]] && [[ ${_EPICS_ORIG_HOST_ARCH} == "linux-aarch64" ]]; then
     echo "Warning: EPICS 3.15 does not support linux-aarch64 host arch."
     echo "Changing EPICS_HOST_ARCH to linux-arm."
-    EPICS_HOST_ARCH="linux-arm"
+    export EPICS_HOST_ARCH="linux-arm"
+elif [[ -n "${_EPICS_ORIG_HOST_ARCH}" ]]; then
+    export EPICS_HOST_ARCH="${_EPICS_ORIG_HOST_ARCH}"
 fi
 
 export  EPICS_VERSION="${EPICS_VERSION}"

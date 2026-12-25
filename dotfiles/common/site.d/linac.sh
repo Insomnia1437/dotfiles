@@ -4,10 +4,18 @@
 use_pkg_tmux=1
 if [ -x /usr/bin/tmux ]; then
     tmux_ver=$(/usr/bin/tmux -V 2>/dev/null | awk '{print $2}')
-    if [ -n "$tmux_ver" ]; then
-        if [ "$(printf '3.1\n%s\n' "$tmux_ver" | sort -V | head -n 1)" = "3.1" ] && [ "$tmux_ver" != "3.1" ]; then
-            use_pkg_tmux=0
-        fi
+    if [ -n "$tmux_ver" ] && printf '%s\n' "$tmux_ver" | awk '{
+        sub(/^[^0-9]*/, "", $0)
+        n = split($0, a, ".")
+        maj = a[1] + 0
+        min_str = (n >= 2 ? a[2] : "0")
+        min = min_str + 0
+        suf = min_str
+        sub(/^[0-9]+/, "", suf)
+        if (maj > 3 || (maj == 3 && (min > 1 || (min == 1 && suf != "")))) exit 0
+        exit 1
+    }'; then
+        use_pkg_tmux=0
     fi
 fi
 

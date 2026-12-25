@@ -10,6 +10,7 @@ setproxy() {
     export ALL_PROXY="http://${proxy_addr}"
     export all_proxy="http://${proxy_addr}"
     export no_proxy="{{@@ NO_PROXY @@}}"
+    export NO_PROXY="{{@@ NO_PROXY @@}}"
     echo "Proxy on: ${proxy_addr}"
 }
 
@@ -21,6 +22,7 @@ unsetproxy() {
     unset ALL_PROXY
     unset all_proxy
     unset no_proxy
+    unset NO_PROXY
     echo "Proxy off"
 }
 {%@@ endif @@%}

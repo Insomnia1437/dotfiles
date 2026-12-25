@@ -4,7 +4,7 @@ export LC_CTYPE="en_US.UTF-8"
 # it is meant to be used only for testing or troubleshooting purposes
 # export LC_ALL="en_US.UTF-8"
 
-if [[ -z ${TERM} ]]; then
+if [[ -z ${TERM:-} ]]; then
     export TERM="xterm-256color"
 fi
 export LESS="-iMR"
@@ -17,16 +17,19 @@ export LESSOPEN=""
 # fi
 export VISUAL="vim"
 export EDITOR="vim"
-# for program installed by pip install --user
-export PATH="{{@@ HOME @@}}/.local/bin:${PATH}"
+# for program installed by pip/uv/pipx
+export PATH="${HOME}/.local/bin:${PATH}"
 # for manually installed program
-export PATH="{{@@ HOME @@}}/local/bin:${PATH}"
+export PATH="${HOME}/local/bin:${PATH}"
 
-export UNAME_R=$(uname -r)
+UNAME_R="$(uname -r)"
+export UNAME_R
 
-
-# for EPICS HOST ARCH
-export EPICS_HOST_ARCH={{@@ EPICS_HOST_ARCH @@}}
+# GPG pinentry tty binding (macOS, Linux, and WSL)
+if command -v gpg >/dev/null 2>&1 && tty -s 2>/dev/null; then
+    GPG_TTY="$(tty)"
+    export GPG_TTY
+fi
 
 alias epics314128="source ~/.config/common/epics.sh R3.14.12.8"
 # alias epics314121="source ~/.config/common/epics.sh R3.14.12.1"
@@ -37,3 +40,4 @@ alias epics3159="source ~/.config/common/epics.sh R3.15.9"
 alias epics708="source ~/.config/common/epics.sh R7.0.8"
 alias epics709="source ~/.config/common/epics.sh R7.0.9"
 alias epics7010="source ~/.config/common/epics.sh R7.0.10"
+alias epics7011="source ~/.config/common/epics.sh R7.0.11"

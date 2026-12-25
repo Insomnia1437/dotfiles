@@ -1,12 +1,12 @@
 name: Test dotfiles install
 
 on:
-  # push:
-  #   paths-ignore:
-  #     - '**/*.md'
-  # pull_request:
-  #   paths-ignore:
-  #     - '**/*.md'
+  push:
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
   workflow_dispatch:
 
 jobs:
@@ -17,11 +17,13 @@ jobs:
       matrix:
         profile:
           - test-linux-cli
+          - test-vps
           - test-macos
           - test-wsl
           - test-desktop-xfce
           - test-desktop-kde
           - test-desktop-sway
+          - test-desktop-gnome
           - test-desktop-lxde
           - test-raspi
           - test-linac
@@ -29,17 +31,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
-      - name: "Set up Python 3.9"
+      - name: "Set up Python 3.12"
         uses: actions/setup-python@v7
         with:
-          python-version: 3.9
+          python-version: "3.12"
       - name: "pip3 install"
         run: |
           pip3 install --user -r dotdrop/requirements.txt
       - name: Install validation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gnupg openssh-client tcsh vim zsh
+          sudo apt-get install -y gnupg openssh-client shellcheck tcsh tmux vim zsh
       - name: Render and validate ${{ matrix.profile }}
         id: test
         run: bash scripts/test_profile.sh "${{ matrix.profile }}"

@@ -10,7 +10,7 @@ fi
 profile="$1"
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 dotdrop_bin="${DOTDROP_BIN:-$repo_root/dotdrop.sh}"
-dotdrop_config="${DOTDROP_CONFIG:-$repo_root/tests.yaml}"
+dotdrop_config="${DOTDROP_CONFIG:-$repo_root/test.yaml}"
 
 file_mode() {
     if stat -c '%a' "$1" >/dev/null 2>&1; then
@@ -20,12 +20,16 @@ file_mode() {
     fi
 }
 
+render_status=0
 render_output=$(
     "$dotdrop_bin" install -btfn \
         -c "$dotdrop_config" \
         -p "$profile" 2>&1
-)
+) || render_status=$?
 printf '%s\n' "$render_output"
+if [ "$render_status" -ne 0 ]; then
+    exit "$render_status"
+fi
 
 review_dir=$(
     printf '%s\n' "$render_output" |
@@ -46,7 +50,7 @@ install_home=$(dirname "$zshrc")
 bash_files=()
 for candidate in \
     "$install_home/.bashrc" \
-    "$install_home/.pyenv.sh" \
+    "$install_home/.fzf.sh" \
     "$install_home"/.config/common/*.sh \
     "$install_home"/.config/common/platform.d/*.sh \
     "$install_home"/.config/common/site.d/*.sh
@@ -56,10 +60,22 @@ do
     fi
 done
 bash -n "${bash_files[@]}"
+bash -n "$repo_root"/scripts/*.sh
+if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck -S warning "$repo_root"/scripts/*.sh
+fi
+
 zsh -n "$install_home/.zshrc"
+if [ -f "$install_home/.oh-my-zsh/custom/themes/sdcswd.zsh-theme" ]; then
+    zsh -n "$install_home/.oh-my-zsh/custom/themes/sdcswd.zsh-theme"
+fi
 
 if [ -f "$install_home/.tcshrc" ]; then
     tcsh -n "$install_home/.tcshrc" </dev/null
+fi
+
+if [ -f "$install_home/.tcshrc.epics" ]; then
+    tcsh -n "$install_home/.tcshrc.epics" </dev/null
 fi
 
 if [ -f "$install_home/.gitconfig" ]; then
@@ -89,6 +105,16 @@ if [ -f "$install_home/.vnc/xstartup" ]; then
     sh -n "$install_home/.vnc/xstartup"
     test "$(file_mode "$install_home/.vnc/config")" = "600"
     test "$(file_mode "$install_home/.vnc/xstartup")" = "700"
+fi
+
+if [ -f "$install_home/.config/waybar/config.jsonc" ]; then
+    python3 - "$install_home/.config/waybar/config.jsonc" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], "r", encoding="utf-8") as config:
+    json.load(config)
+PY
 fi
 
 if [ -f "$install_home/.config/alacritty/alacritty.toml" ]; then

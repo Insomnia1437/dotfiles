@@ -22,6 +22,12 @@ profiles:
     variables:
       INSTALL_HOME: "/tmp/dotdrop-test-linux-cli"
 
+  test-vps:
+    include:
+      - target-vps
+    variables:
+      INSTALL_HOME: "/tmp/dotdrop-test-vps"
+
   test-macos:
     include:
       - target-macos
@@ -51,6 +57,12 @@ profiles:
       - target-desktop-sway
     variables:
       INSTALL_HOME: "/tmp/dotdrop-test-desktop-sway"
+
+  test-desktop-gnome:
+    include:
+      - target-desktop-gnome
+    variables:
+      INSTALL_HOME: "/tmp/dotdrop-test-desktop-gnome"
 
   test-desktop-lxde:
     include:

@@ -27,13 +27,19 @@ if [[ -n "$old_epics_version" ]]; then
 fi
 unset old_epics_version
 
-if [[ $1 = R3* || $1 = R7* ]]; then
-    EPICS_VERSION=$1
-    echo "Use EPICS $1"
+_req_epics="${1:-}"
+if [[ "$_req_epics" == 3* || "$_req_epics" == 7* ]]; then
+    _req_epics="R${_req_epics}"
+fi
+
+if [[ "$_req_epics" == R3* || "$_req_epics" == R7* ]]; then
+    EPICS_VERSION="$_req_epics"
+    echo "Use EPICS ${EPICS_VERSION}"
 else
     # EPICS_VERSION="R3.14.12.8"
     EPICS_VERSION="R7.0.8"
 fi
+unset _req_epics
 
 _EPICS_ORIG_HOST_ARCH="${_EPICS_ORIG_HOST_ARCH:-$EPICS_HOST_ARCH}"
 if [[ ${EPICS_VERSION} == R3.15* ]] && [[ ${_EPICS_ORIG_HOST_ARCH} == "linux-aarch64" ]]; then

@@ -27,6 +27,9 @@ complete sftp 'p/1/`awk "/^Host[ \t]/ && \$2 !~ /[*?]/ {print \$2}" ~/.ssh/confi
 # Make targets from local Makefile
 complete make 'p/*/`awk -F: "/^[a-zA-Z0-9][^$#\/\t=]*:([^=]|$)/ {print \$1}" Makefile GNUmakefile makefile 2>/dev/null`/'
 
+# EPICS installed versions
+complete epics 'p/1/`sh -c "find \"\$HOME/epics\" -maxdepth 1 -type d -name \"R*\" 2>/dev/null | awk -F/ \"{print \\\$NF}\" | sort"`/'
+
 # Git subcommands and branch names
 complete git \
     'p/1/(add branch checkout cherry-pick clone commit diff fetch grep init log merge mv pull push rebase reset restore rm show stash status switch tag)/' \

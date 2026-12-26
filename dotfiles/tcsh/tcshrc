@@ -31,6 +31,7 @@ unset _tcsh_conf_dir _tcsh_cfg
 # EPICS version helpers
 # -----------------------------------------------------------------------------
 
+alias epics       "source ~/.tcshrc.epics"
 alias epics314128 "source ~/.tcshrc.epics R3.14.12.8"
 alias epics3155   "source ~/.tcshrc.epics R3.15.5"
 alias epics3159   "source ~/.tcshrc.epics R3.15.9"

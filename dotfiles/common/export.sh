@@ -40,6 +40,32 @@ if command -v gpg >/dev/null 2>&1 && tty -s 2>/dev/null; then
     export GPG_TTY
 fi
 
+# Dynamic EPICS switcher: 'epics' lists installed ~/epics/R* versions;
+# 'epics 7.0.11' or 'epics R7.0.11 [/custom/root]' activates a version.
+epics() {
+    local root="${2:-${HOME}}"
+    if [[ $# -eq 0 || "$1" == "-l" || "$1" == "--list" || "$1" == "list" ]]; then
+        local dir ver found=0
+        for dir in "${root}/epics"/R*; do
+            if [[ -d "$dir" ]]; then
+                ver="${dir##*/}"
+                if [[ "$ver" == "${EPICS_VERSION:-}" ]]; then
+                    printf '* %s (%s)\n' "$ver" "$dir"
+                else
+                    printf '  %s (%s)\n' "$ver" "$dir"
+                fi
+                found=1
+            fi
+        done
+        if [[ "$found" -eq 0 ]]; then
+            echo "No EPICS installations found under ${root}/epics"
+        fi
+        return 0
+    fi
+    # shellcheck disable=SC1090
+    source "${HOME}/.config/common/epics.sh" "$1" "$root"
+}
+
 alias epics314128="source ~/.config/common/epics.sh R3.14.12.8"
 # alias epics314121="source ~/.config/common/epics.sh R3.14.12.1"
 alias epics3155="source ~/.config/common/epics.sh R3.15.5"

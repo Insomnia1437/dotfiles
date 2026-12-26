@@ -1,0 +1,13 @@
+#compdef epics
+
+_epics() {
+    local -a versions
+    local d
+    for d in "${HOME}/epics"/R*(N/); do
+        versions+=("${d:t}")
+    done
+    versions+=("-l:list installed EPICS versions")
+    _describe -t epics-versions 'installed EPICS versions' versions
+}
+
+_epics "$@"

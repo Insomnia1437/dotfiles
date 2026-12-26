@@ -28,17 +28,19 @@ _red_bg() { printf '%b%s%b\n' "${red_bg}" "$*" "${reset_bgcolor}"; }
 
 
 #### Global Variables ##############
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=epics_versions.sh
+source "${SCRIPT_DIR}/epics_versions.sh"
+
 EPICS_ROOT_DIR=""
 EPICS_ROOT_DIR_DEFAULT="${HOME}" # Default installation path (user's home)
 
 # procServ related variables
 PROCSERV_NAME="procServ"
-PROCSERV_VERSION="2.8.0"
 PROCSERV_ARCHIVE_NAME="${PROCSERV_NAME}-${PROCSERV_VERSION}.tar.gz"
 PROCSERV_FOLDER_NAME="${PROCSERV_NAME}-${PROCSERV_VERSION}"
 # tar file from procServ's tag page needs autoconf to generate configure script
 # so we use release page to download
-# PROCSERV_DOWNLOAD_URL="https://github.com/ralphlange/${PROCSERV_NAME}/archive/refs/tags/v${PROCSERV_VERSION}.tar.gz"
 PROCSERV_DOWNLOAD_URL="https://github.com/ralphlange/${PROCSERV_NAME}/releases/download/v${PROCSERV_VERSION}/${PROCSERV_NAME}-${PROCSERV_VERSION}.tar.gz"
 
 EXTENSIONS_TOP_ARCHIVE_NAME="extensionsTop_20120904.tar.gz"
@@ -46,35 +48,30 @@ EXTENSIONS_TOP_DOWNLOAD_URL="https://epics.anl.gov/download/extensions/${EXTENSI
 
 # devlib2 related variables
 DEVLIB2_NAME="devlib2"
-DEVLIB2_VERSION="2.14"
 DEVLIB2_ARCHIVE_NAME="${DEVLIB2_NAME}-${DEVLIB2_VERSION}.tar.gz"
 DEVLIB2_FOLDER_NAME="${DEVLIB2_NAME}-${DEVLIB2_VERSION}"
 DEVLIB2_DOWNLOAD_URL="https://github.com/epics-modules/${DEVLIB2_NAME}/archive/refs/tags/${DEVLIB2_VERSION}.tar.gz"
 
 # mrfioc2 related variables
 MRFIOC2_NAME="mrfioc2"
-MRFIOC2_VERSION="2.7.2"
 MRFIOC2_ARCHIVE_NAME="${MRFIOC2_NAME}-${MRFIOC2_VERSION}.tar.gz"
 MRFIOC2_FOLDER_NAME="${MRFIOC2_NAME}-${MRFIOC2_VERSION}"
 MRFIOC2_DOWNLOAD_URL="https://github.com/epics-modules/${MRFIOC2_NAME}/archive/refs/tags/${MRFIOC2_VERSION}.tar.gz"
 
 # iocStats related variables
 IOCSTATS_NAME="iocStats"
-IOCSTATS_VERSION="4.0.1"
 IOCSTATS_ARCHIVE_NAME="${IOCSTATS_NAME}-${IOCSTATS_VERSION}.tar.gz"
 IOCSTATS_FOLDER_NAME="${IOCSTATS_NAME}-${IOCSTATS_VERSION}"
 IOCSTATS_DOWNLOAD_URL="https://github.com/epics-modules/${IOCSTATS_NAME}/archive/refs/tags/${IOCSTATS_VERSION}.tar.gz"
 
 # asyn related variables
 ASYN_NAME="asyn"
-ASYN_VERSION="4-46"
 ASYN_ARCHIVE_NAME="${ASYN_NAME}-R${ASYN_VERSION}.tar.gz"
 ASYN_FOLDER_NAME="${ASYN_NAME}-R${ASYN_VERSION}"
 ASYN_DOWNLOAD_URL="https://github.com/epics-modules/${ASYN_NAME}/archive/refs/tags/R${ASYN_VERSION}.tar.gz"
 
 # sequencer related variables
 SEQUENCER_NAME="sequencer"
-SEQUENCER_VERSION="2-2-9"
 SEQUENCER_ARCHIVE_NAME="${SEQUENCER_NAME}-R${SEQUENCER_VERSION}.tar.gz"
 SEQUENCER_FOLDER_NAME="${SEQUENCER_NAME}-R${SEQUENCER_VERSION}"
 SEQUENCER_DOWNLOAD_URL="https://github.com/epics-modules/${SEQUENCER_NAME}/archive/refs/tags/R${SEQUENCER_VERSION}.tar.gz"
@@ -91,18 +88,9 @@ MODULE_DESC=(
 )
 MODULE_SELECTIONS=() # Array to store Y/N choices, parallel to MODULE_KEYS
 
-# for EPICS Version Selection
-EPICS_VERSIONS_LIST=(
-    "7.0.11"   # Typical URL: https://epics.anl.gov/download/base/base-7.0.11.tar.gz
-    "7.0.10"   # Typical URL: https://epics.anl.gov/download/base/base-7.0.10.tar.gz
-    "7.0.9"    # Typical URL: https://epics.anl.gov/download/base/base-7.0.9.tar.gz
-    "7.0.8"  # Typical URL: https://epics.anl.gov/download/base/base-7.0.8.tar.gz
-    "3.15.9"   # Typical URL: https://epics.anl.gov/download/base/base-3.15.9.tar.gz
-)
-
 BASE_DOWNLOAD_URL_PREFIXES="https://epics.anl.gov/download/base/base-"
 BASE_DOWNLOAD_URL_SUFFIXES=".tar.gz"
-EPICS_VERSION="" # Will be set based on user selection
+EPICS_VERSION="" # Will be set based on user selection or --version
 BASE_DOWNLOAD_URL="" # Will be set based on user selection
 BASE_ARCHIVE_NAME="" # Will be set based on user selection
 BASE_PATH_NAME_RAW="" # Will be set based on user selection
@@ -115,10 +103,16 @@ EPICS_MODULE_DIR="" # Will be set based on user selection
 EPICS_IOC_DIR="" # Will be set based on user selection
 EPICS_EXTENSIONS_DIR="" # Will be set based on user selection
 
+# CLI overrides for non-interactive builds
+CLI_VERSION=""
+CLI_MODULES=""
+SKIP_ENV_PROMPT=false
+AUTO_YES=false
+BUILD_IN_RAM=false
+
 # others
 NOW=""
 CPU_CORES=""
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAM_BUILD_DIR=""
 RAM_BUILD_ACTIVE=false
 #### Global Variables ##############
@@ -460,39 +454,45 @@ install_epics() {
 
     set_epics_host_arch
 
-    _cyan "EPICS Version Selection:"
-    for i in "${!EPICS_VERSIONS_LIST[@]}"; do
-        printf "  %d) %s\n" "$((i+1))" "${EPICS_VERSIONS_LIST[$i]}"
-    done
-
     local choice
     local yn_choice
     local file_after_make=""
 
-    while true; do
-        read -p "Select EPICS version to install (1-${#EPICS_VERSIONS_LIST[@]}): " choice
-        if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#EPICS_VERSIONS_LIST[@]}" ]; then
-            EPICS_VERSION="${EPICS_VERSIONS_LIST[$((choice-1))]}"
-            EPICS_TOP_DIR="${EPICS_ROOT_DIR}/epics/R${EPICS_VERSION}"
-            EPICS_DOWNLOADS_DIR="${EPICS_ROOT_DIR}/epics/downloads"
-            EPICS_BASE_DIR="${EPICS_TOP_DIR}/base"
-            EPICS_MODULE_DIR="${EPICS_TOP_DIR}/modules"
-            EPICS_IOC_DIR="${EPICS_TOP_DIR}/ioc"
-            EPICS_EXTENSIONS_DIR="${EPICS_TOP_DIR}/extensions"
+    if [[ -n "$CLI_VERSION" ]]; then
+        EPICS_VERSION="${CLI_VERSION#R}"
+    else
+        _cyan "EPICS Version Selection:"
+        for i in "${!EPICS_VERSIONS_LIST[@]}"; do
+            printf "  %d) %s\n" "$((i+1))" "${EPICS_VERSIONS_LIST[$i]}"
+        done
 
-            BASE_DOWNLOAD_URL="${BASE_DOWNLOAD_URL_PREFIXES}${EPICS_VERSION}${BASE_DOWNLOAD_URL_SUFFIXES}"
-            BASE_ARCHIVE_NAME="base-${EPICS_VERSION}.tar.gz"
-            BASE_PATH_NAME_RAW="${EPICS_BASE_DIR}-${EPICS_VERSION}"
-            _magenta "==============================================="
-            _cyan "Selected EPICS version: ${EPICS_VERSION}"
-            _cyan "Download URL: ${BASE_DOWNLOAD_URL}"
-            _cyan "Archive name for download: ${BASE_ARCHIVE_NAME}"
-            _magenta "===============================================\n"
-            break
-        else
-            _yellow "Invalid selection. Please enter a number between 1 and ${#EPICS_VERSIONS_LIST[@]}."
-        fi
-    done
+        while true; do
+            read -r -p "Select EPICS version to install (1-${#EPICS_VERSIONS_LIST[@]}): " choice
+            if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#EPICS_VERSIONS_LIST[@]}" ]; then
+                EPICS_VERSION="${EPICS_VERSIONS_LIST[$((choice-1))]}"
+                break
+            else
+                _yellow "Invalid selection. Please enter a number between 1 and ${#EPICS_VERSIONS_LIST[@]}."
+            fi
+        done
+    fi
+
+    EPICS_TOP_DIR="${EPICS_ROOT_DIR}/epics/R${EPICS_VERSION}"
+    EPICS_DOWNLOADS_DIR="${EPICS_ROOT_DIR}/epics/downloads"
+    EPICS_BASE_DIR="${EPICS_TOP_DIR}/base"
+    EPICS_MODULE_DIR="${EPICS_TOP_DIR}/modules"
+    EPICS_IOC_DIR="${EPICS_TOP_DIR}/ioc"
+    EPICS_EXTENSIONS_DIR="${EPICS_TOP_DIR}/extensions"
+
+    BASE_DOWNLOAD_URL="${BASE_DOWNLOAD_URL_PREFIXES}${EPICS_VERSION}${BASE_DOWNLOAD_URL_SUFFIXES}"
+    BASE_ARCHIVE_NAME="base-${EPICS_VERSION}.tar.gz"
+    BASE_PATH_NAME_RAW="${EPICS_BASE_DIR}-${EPICS_VERSION}"
+    _magenta "==============================================="
+    _cyan "Selected EPICS version: ${EPICS_VERSION}"
+    _cyan "Download URL: ${BASE_DOWNLOAD_URL}"
+    _cyan "Archive name for download: ${BASE_ARCHIVE_NAME}"
+    _magenta "==============================================="
+    printf '\n'
 
     _magenta "==============================================="
     _cyan "EPICS ROOT set to: ${EPICS_ROOT_DIR}"
@@ -532,28 +532,65 @@ install_epics() {
     mkdir -p "${EPICS_DOWNLOADS_DIR}"
 
     # --- Module Selection ---
-    _cyan "=== EPICS Module Selection ===\n"
+    _cyan "=== EPICS Module Selection ==="
 
-    for i in "${!MODULE_KEYS[@]}"; do
-        local m_key="${MODULE_KEYS[$i]}"
-        local m_desc="${MODULE_DESC[$i]}"
-
-        while true; do
-            read -p "Install module: ${m_desc}? (Y/N): " yn_choice
-            yn_choice=$(echo "${yn_choice}" | tr '[:lower:]' '[:upper:]')
-            if [[ "$yn_choice" == "Y" || "$yn_choice" == "N" ]]; then
-                MODULE_SELECTIONS[$i]=$yn_choice # Store selection
-                if [[ "$yn_choice" == "Y" ]]; then
-                    _cyan "${m_key} will be installed."
-                else
-                    _yellow "${m_key} will NOT be installed."
+    if [[ -n "$CLI_MODULES" ]]; then
+        for i in "${!MODULE_KEYS[@]}"; do
+            MODULE_SELECTIONS[$i]="N"
+        done
+        if [[ "$CLI_MODULES" == "all" ]]; then
+            for i in "${!MODULE_KEYS[@]}"; do
+                MODULE_SELECTIONS[$i]="Y"
+            done
+        elif [[ "$CLI_MODULES" != "none" ]]; then
+            local req_mod matched
+            local -a req_list
+            IFS=',' read -r -a req_list <<< "$CLI_MODULES"
+            for req_mod in "${req_list[@]}"; do
+                matched=false
+                for i in "${!MODULE_KEYS[@]}"; do
+                    if [[ "${MODULE_KEYS[$i]}" == "$req_mod" ]]; then
+                        MODULE_SELECTIONS[$i]="Y"
+                        matched=true
+                        break
+                    fi
+                done
+                if [[ "$matched" != true ]]; then
+                    _red "Unknown module in --modules: ${req_mod}"
+                    _yellow "Available modules: ${MODULE_KEYS[*]}"
+                    exit 2
                 fi
-                break
+            done
+        fi
+        for i in "${!MODULE_KEYS[@]}"; do
+            if [[ "${MODULE_SELECTIONS[$i]}" == "Y" ]]; then
+                _cyan "${MODULE_KEYS[$i]} will be installed."
             else
-                _red "Invalid input. Please enter Y or N."
+                _yellow "${MODULE_KEYS[$i]} will NOT be installed."
             fi
         done
-    done
+    else
+        for i in "${!MODULE_KEYS[@]}"; do
+            local m_key="${MODULE_KEYS[$i]}"
+            local m_desc="${MODULE_DESC[$i]}"
+
+            while true; do
+                read -r -p "Install module: ${m_desc}? (Y/N): " yn_choice
+                yn_choice=$(echo "${yn_choice}" | tr '[:lower:]' '[:upper:]')
+                if [[ "$yn_choice" == "Y" || "$yn_choice" == "N" ]]; then
+                    MODULE_SELECTIONS[$i]=$yn_choice # Store selection
+                    if [[ "$yn_choice" == "Y" ]]; then
+                        _cyan "${m_key} will be installed."
+                    else
+                        _yellow "${m_key} will NOT be installed."
+                    fi
+                    break
+                else
+                    _red "Invalid input. Please enter Y or N."
+                fi
+            done
+        done
+    fi
 
     # --- Handle mrfioc2 dependencies ---
     # If mrfioc2 is selected but devlib2 is not, auto-select devlib2
@@ -722,12 +759,16 @@ install_epics() {
     _cyan "Installed to: ${EPICS_TOP_DIR}"
     _cyan "Remember to set up your environment variables to use this EPICS installation."
 
+    if [[ "$SKIP_ENV_PROMPT" == true ]]; then
+        return 0
+    fi
+
     local env_target_file="${HOME}/.bashrc"
     if [ -d "${HOME}/.config/common" ]; then
         env_target_file="${HOME}/.config/common/local.sh"
     fi
 
-    read -e -p "Do you want to append EPICS ENVs to ${env_target_file}? (Y/N): " yn_choice
+    read -r -e -p "Do you want to append EPICS ENVs to ${env_target_file}? (Y/N): " yn_choice
     yn_choice=$(echo "${yn_choice}" | tr '[:lower:]' '[:upper:]')
     if [[ "$yn_choice" == "Y" ]]; then
         if [ -f "${env_target_file}" ] && grep -q "EPICS_BASE_DIR" "${env_target_file}"; then
@@ -760,61 +801,153 @@ check_ram_disk() {
         if [ "$avail_mb" -lt 1000 ]; then
             _yellow "Warning: /dev/shm has less than 1000 MB free space."
             _yellow "EPICS Base + modules build might run out of memory."
-            read -p "Do you want to continue anyway? (y/N): " cont
-            if [[ ! "$cont" =~ ^[Yy]$ ]]; then
-                _red "Build aborted."
-                return 1
+            if [[ "$AUTO_YES" != true ]]; then
+                read -r -p "Do you want to continue anyway? (y/N): " cont
+                if [[ ! "$cont" =~ ^[Yy]$ ]]; then
+                    _red "Build aborted."
+                    return 1
+                fi
             fi
         fi
     fi
     return 0
 }
 
+list_supported() {
+    _cyan "Supported EPICS Base versions:"
+    local v
+    for v in "${EPICS_VERSIONS_LIST[@]}"; do
+        printf '  %s\n' "$v"
+    done
+    _cyan "Supported optional modules:"
+    local i
+    for i in "${!MODULE_KEYS[@]}"; do
+        printf '  %-12s %s\n' "${MODULE_KEYS[$i]}" "${MODULE_DESC[$i]}"
+    done
+}
+
 help() {
-    _cyan "Usage: $0 [option]"
-    _cyan "Options:"
+    local exit_code="${1:-1}"
+    _cyan "Usage: $0 [1|2|3|h] | [options]"
+    _cyan "Interactive presets:"
     _cyan "  1 - Install EPICS to a user-defined path (default: ${EPICS_ROOT_DIR_DEFAULT})"
     _cyan "  2 - Install EPICS to /tmp (for testing)"
     _cyan "  3 - Build in RAM (/dev/shm) and install to target path (SD-card friendly)"
     _cyan "  h - Display this help message"
-    exit 1
+    _cyan ""
+    _cyan "Non-interactive / CLI options:"
+    _cyan "  --root <dir>              Target root directory (default: ${EPICS_ROOT_DIR_DEFAULT})"
+    _cyan "  --version <ver>           EPICS Base version (e.g. 7.0.11 or R7.0.11)"
+    _cyan "  --modules <list|all|none> Comma-separated modules (${MODULE_KEYS[*]})"
+    _cyan "  --ram                     Build in RAM (/dev/shm) and sync atomically to disk"
+    _cyan "  --skip-env                Do not prompt to append shell environment variables"
+    _cyan "  --yes                     Auto-confirm warnings (e.g. low /dev/shm space)"
+    _cyan "  --list                    List supported EPICS Base versions and modules"
+    _cyan "  -h, --help                Display this help message"
+    exit "$exit_code"
 }
 
-# Check argument count
-if [ "$#" -gt 1 ]; then # Allow 0 or 1 argument
-    _red "Too many arguments."
-    help
+if [ "$#" -eq 0 ]; then
+    help 1
 fi
 
-# Process argument
-case $1 in
-    1)
-        read -e -p "Enter the target installation path [default: ${EPICS_ROOT_DIR_DEFAULT}]: " user_path
-        EPICS_ROOT_DIR="${user_path:-${EPICS_ROOT_DIR_DEFAULT}}" # Use default if user_path is empty
-        if [[ ! -d "$EPICS_ROOT_DIR" ]]; then
-            _red "Error: ${EPICS_ROOT_DIR} is not a valid path"
-            exit 1
-        fi
-        _green "Selected installation path: ${EPICS_ROOT_DIR}"
-        install_epics "${EPICS_ROOT_DIR}";;
-    2)
-        _green "Selected installation path: /tmp"
-        install_epics "/tmp";;
-    3)
-        check_ram_disk || exit 1
-        read -e -p "Enter the final target installation path [default: ${EPICS_ROOT_DIR_DEFAULT}]: " user_path
-        EPICS_ROOT_DIR="${user_path:-${EPICS_ROOT_DIR_DEFAULT}}"
-        if [[ ! -d "$EPICS_ROOT_DIR" ]]; then
-            _red "Error: ${EPICS_ROOT_DIR} is not a valid path"
-            exit 1
-        fi
-        BUILD_IN_RAM=true
-        _green "Selected installation path: ${EPICS_ROOT_DIR} (Build mode: in-RAM)"
-        install_epics "${EPICS_ROOT_DIR}";;
-    h | --help | -h )
-        help;;
-    *)
-        _red "Invalid option: $1"
-        help;;
-esac
+# Preserve legacy single-argument interactive presets (1, 2, 3, h).
+if [ "$#" -eq 1 ]; then
+    case "$1" in
+        1)
+            read -r -e -p "Enter the target installation path [default: ${EPICS_ROOT_DIR_DEFAULT}]: " user_path
+            EPICS_ROOT_DIR="${user_path:-${EPICS_ROOT_DIR_DEFAULT}}"
+            if [[ ! -d "$EPICS_ROOT_DIR" ]]; then
+                _red "Error: ${EPICS_ROOT_DIR} is not a valid path"
+                exit 1
+            fi
+            _green "Selected installation path: ${EPICS_ROOT_DIR}"
+            install_epics "${EPICS_ROOT_DIR}"
+            exit 0
+            ;;
+        2)
+            _green "Selected installation path: /tmp"
+            install_epics "/tmp"
+            exit 0
+            ;;
+        3)
+            check_ram_disk || exit 1
+            read -r -e -p "Enter the final target installation path [default: ${EPICS_ROOT_DIR_DEFAULT}]: " user_path
+            EPICS_ROOT_DIR="${user_path:-${EPICS_ROOT_DIR_DEFAULT}}"
+            if [[ ! -d "$EPICS_ROOT_DIR" ]]; then
+                _red "Error: ${EPICS_ROOT_DIR} is not a valid path"
+                exit 1
+            fi
+            BUILD_IN_RAM=true
+            _green "Selected installation path: ${EPICS_ROOT_DIR} (Build mode: in-RAM)"
+            install_epics "${EPICS_ROOT_DIR}"
+            exit 0
+            ;;
+        h|--help|-h)
+            help 0
+            ;;
+        --list)
+            list_supported
+            exit 0
+            ;;
+    esac
+fi
+
+# Parse CLI flags for scripted / non-interactive installations.
+EPICS_ROOT_DIR="${EPICS_ROOT_DIR_DEFAULT}"
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --root)
+            [ "$#" -ge 2 ] || { _red "--root requires a directory argument."; exit 2; }
+            EPICS_ROOT_DIR="$2"
+            shift 2
+            ;;
+        --version)
+            [ "$#" -ge 2 ] || { _red "--version requires a version argument."; exit 2; }
+            CLI_VERSION="${2#R}"
+            shift 2
+            ;;
+        --modules)
+            [ "$#" -ge 2 ] || { _red "--modules requires a module list (or all/none)."; exit 2; }
+            CLI_MODULES="$2"
+            shift 2
+            ;;
+        --ram)
+            BUILD_IN_RAM=true
+            shift
+            ;;
+        --skip-env)
+            SKIP_ENV_PROMPT=true
+            shift
+            ;;
+        --yes)
+            AUTO_YES=true
+            shift
+            ;;
+        --list)
+            list_supported
+            exit 0
+            ;;
+        -h|--help)
+            help 0
+            ;;
+        *)
+            _red "Invalid option: $1"
+            help 2
+            ;;
+    esac
+done
+
+if [[ ! -d "$EPICS_ROOT_DIR" ]]; then
+    _red "Error: ${EPICS_ROOT_DIR} is not a valid path"
+    exit 1
+fi
+
+if [[ "$BUILD_IN_RAM" == true ]]; then
+    check_ram_disk || exit 1
+    _green "Selected installation path: ${EPICS_ROOT_DIR} (Build mode: in-RAM)"
+else
+    _green "Selected installation path: ${EPICS_ROOT_DIR}"
+fi
+install_epics "${EPICS_ROOT_DIR}"
 

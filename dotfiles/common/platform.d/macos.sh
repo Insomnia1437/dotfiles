@@ -14,7 +14,13 @@ export HOMEBREW_NO_ANALYTICS=1
 # See: https://github.com/deadc0de6/dotdrop/blob/master/docs/howto/force-mimetype-to-text.md
 export DOTDROP_MIME_TEXT="application/x-wine-extension-ini,application/json,application/xml"
 
+# Enable colorized BSD ls output (matches previous OMZ LSCOLORS/LS_COLORS)
+export CLICOLOR=1
+export LSCOLORS="Gxfxcxdxbxegedabagacad"
+export LS_COLORS="di=1;36:ln=35:so=32:pi=33:ex=31:bd=34;46:cd=34;43:su=30;41:sg=30;46:tw=30;42:ow=30;43"
+
 # macOS default ls/df/du/ps are BSD-style and do not take GNU options
+alias ls="ls -G"
 alias l="ls -AlhF"
 alias ll="ls -lhF"
 alias lsd="ls -dlh"

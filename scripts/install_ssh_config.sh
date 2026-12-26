@@ -14,8 +14,8 @@ local_config="${ssh_dir}/config.local"
 config="${ssh_dir}/config"
 
 umask 077
-mkdir -p "$ssh_dir"
-chmod 700 "$ssh_dir"
+mkdir -p "$ssh_dir" "${ssh_dir}/sockets"
+chmod 700 "$ssh_dir" "${ssh_dir}/sockets"
 touch "$local_config"
 
 if [ ! -f "$defaults" ]; then

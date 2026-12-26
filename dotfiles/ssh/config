@@ -1,7 +1,14 @@
 # This file is combined with config.local by install_ssh_config.sh.
-# Keep it compatible with the oldest OpenSSH client used on the Linac hosts.
+# Keep the base block compatible with the oldest OpenSSH client on Linac hosts.
 Host *
     ServerAliveInterval 60
     ServerAliveCountMax 3
     TCPKeepAlive yes
     HashKnownHosts no
+    IdentitiesOnly yes
+{%@@ if SITE != "linac" @@%}
+    AddKeysToAgent yes
+    ControlMaster auto
+    ControlPath ~/.ssh/sockets/cm-%C
+    ControlPersist 10m
+{%@@ endif @@%}

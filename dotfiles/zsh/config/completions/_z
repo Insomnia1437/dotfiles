@@ -1,0 +1,12 @@
+#compdef z
+
+_z() {
+    local datafile="${_Z_DATA:-${HOME}/.z}"
+    [[ -r "$datafile" ]] || return 1
+
+    local -a dirs
+    dirs=(${(f)"$(awk -F'|' 'NF >= 1 && $1 != "" { print $1 }' "$datafile")"})
+    _describe -t directories 'frecent directories' dirs
+}
+
+_z "$@"

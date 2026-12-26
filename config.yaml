@@ -64,8 +64,6 @@ uservariables:
   # GIT_EMAIL: "git_email"
   # GIT_NAME: "git_name"
 actions:
-  pre:
-    install_oh_my_zsh: "{{@@ INSTALL_GIT_SH @@}} https://github.com/robbyrussell/oh-my-zsh.git {{@@ INSTALL_HOME @@}}/.oh-my-zsh"
   post:
     check_local_sh: test -e {{@@ INSTALL_HOME @@}}/.config/common/local.sh || touch {{@@ INSTALL_HOME @@}}/.config/common/local.sh
     check_tcsh_local_sh: test -e {{@@ INSTALL_HOME @@}}/.tcshrc.local || touch {{@@ INSTALL_HOME @@}}/.tcshrc.local
@@ -77,9 +75,9 @@ actions:
       bash "{{@@ REPO_SCRIPT_PATH @@}}/install_fzf.sh"
       "{{@@ INSTALL_HOME @@}}" "{{@@ FZF_VERSION @@}}"
     install_alacritty_theme: "{{@@ INSTALL_GIT_SH @@}} https://github.com/alacritty/alacritty-theme {{@@ INSTALL_HOME @@}}/.config/alacritty/themes"
-    install_zsh_autosuggestions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-autosuggestions {{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/plugins/zsh-autosuggestions"
-    install_zsh_completions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-completions {{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/plugins/zsh-completions"
-    install_zsh_syntax_highlighting: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-syntax-highlighting {{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
+    install_zsh_autosuggestions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-autosuggestions {{@@ INSTALL_HOME @@}}/.local/share/zsh/plugins/zsh-autosuggestions"
+    install_zsh_completions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-completions {{@@ INSTALL_HOME @@}}/.local/share/zsh/plugins/zsh-completions"
+    install_zsh_syntax_highlighting: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-syntax-highlighting {{@@ INSTALL_HOME @@}}/.local/share/zsh/plugins/zsh-syntax-highlighting"
 
 dotfiles:
   d_common:
@@ -137,12 +135,14 @@ dotfiles:
     chmod: "644"
     actions:
       - install_alacritty_theme
+  d_zsh:
+    src: zsh/config
+    dst: "{{@@ INSTALL_HOME @@}}/.config/zsh"
   f_zshrc:
     src: zsh/zshrc
     dst: "{{@@ INSTALL_HOME @@}}/.zshrc"
     chmod: "644"
     actions:
-      - install_oh_my_zsh
       - install_zsh_autosuggestions
       - install_zsh_completions
       - install_zsh_syntax_highlighting
@@ -151,23 +151,6 @@ dotfiles:
     dst: "{{@@ INSTALL_HOME @@}}/.fzf.sh"
     actions:
       - install_fzf
-  f_zshtheme:
-    src: zsh/sdcswd.zsh-theme
-    dst: "{{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/themes/sdcswd.zsh-theme"
-    actions:
-      - install_oh_my_zsh
-  f_dotdrop_zsh_comp:
-    src: zsh/_dotdrop.sh-completion.zsh
-    dst: "{{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/completions/_dotdrop.sh-completion.zsh"
-    link: absolute
-    actions:
-      - install_oh_my_zsh
-  f_zsh_syntax_highlighting:
-    src: zsh/catppuccin_latte-zsh-syntax-highlighting.zsh
-    dst: "{{@@ INSTALL_HOME @@}}/.oh-my-zsh/custom/themes/catppuccin_latte-zsh-syntax-highlighting.zsh"
-    link: absolute
-    actions:
-      - install_oh_my_zsh
   f_bashrc:
     src: bash/bashrc
     dst: "{{@@ INSTALL_HOME @@}}/.bashrc"
@@ -257,9 +240,7 @@ profiles:
   bundle-cli:
     dotfiles:
       - f_zshrc
-      - f_zshtheme
-      - f_dotdrop_zsh_comp
-      - f_zsh_syntax_highlighting
+      - d_zsh
       - f_bashrc
       - f_vimrc
       - f_vim_theme

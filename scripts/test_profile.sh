@@ -65,10 +65,19 @@ if command -v shellcheck >/dev/null 2>&1; then
     shellcheck -S warning "$repo_root"/scripts/*.sh
 fi
 
-zsh -n "$install_home/.zshrc"
-if [ -f "$install_home/.oh-my-zsh/custom/themes/sdcswd.zsh-theme" ]; then
-    zsh -n "$install_home/.oh-my-zsh/custom/themes/sdcswd.zsh-theme"
-fi
+zsh_files=("$install_home/.zshrc")
+for candidate in \
+    "$install_home"/.config/zsh/conf.d/*.zsh \
+    "$install_home"/.config/zsh/themes/*.zsh \
+    "$install_home"/.config/zsh/vendor/*.sh
+do
+    if [ -f "$candidate" ]; then
+        zsh_files+=("$candidate")
+    fi
+done
+for zsh_file in "${zsh_files[@]}"; do
+    zsh -n "$zsh_file"
+done
 
 if [ -f "$install_home/.tcshrc" ]; then
     tcsh -n "$install_home/.tcshrc" </dev/null

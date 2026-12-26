@@ -23,6 +23,7 @@ case "$1" in
 esac
 
 if [ ! -e "$3" ]; then
+  mkdir -p "$(dirname "$3")"
   git clone "${GIT_DEPTH_OPTIONS[@]}" "$2" "$3"
 elif [ -d "$3/.git" ]; then
   printf 'Repository already exists, skipping update: %s\n' "$3"

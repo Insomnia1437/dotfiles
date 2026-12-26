@@ -200,7 +200,7 @@ check it using
 - [Bash-it/bash-it](https://github.com/Bash-it/bash-it)
 - [alacritty/alacritty-theme](https://github.com/alacritty/alacritty-theme)
 - [alacritty/alacritty](https://github.com/alacritty/alacritty)
-- [robbyrussell/oh-my-zsh](https://github.com/robbyrussell/oh-my-zsh)
+- [rupa/z](https://github.com/rupa/z)
 - [zsh-users/zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
 - [zsh-users/zsh-completions](https://github.com/zsh-users/zsh-completions)
 - [zsh-users/zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting)

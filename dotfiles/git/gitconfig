@@ -8,12 +8,40 @@
 {%@@ endif @@%}
 [core]
         autocrlf = false
+        quotepath = false
+[color]
+        ui = auto
 [init]
         defaultBranch = main
 [pull]
         ff = only
+[push]
+        default = simple
+        autoSetupRemote = true
+[fetch]
+        prune = true
+        pruneTags = true
+[diff]
+        algorithm = histogram
+        colorMoved = default
+        renames = copies
+[merge]
+{%@@ if GIT_HASCONFIG_REMOTE_URL == "YES" and SITE != "linac" @@%}
+        conflictStyle = zdiff3
+{%@@ else @@%}
+        conflictStyle = diff3
+{%@@ endif @@%}
+[rebase]
+        autoSquash = true
+        autoStash = true
+[rerere]
+        enabled = true
+[branch]
+        sort = -committerdate
+[tag]
+        sort = -version:refname
 
-# if system proxy ENV is set, this may be not necessary? 
+# if system proxy ENV is set, this may be not necessary?
 # {%@@ if USE_PROXY == "YES" @@%}
 # [http]
 #         proxy = http://{{@@ PROXY @@}}
@@ -22,15 +50,12 @@
 # {%@@ endif @@%}
 
 {%@@ if GIT_HASCONFIG_REMOTE_URL == "YES" @@%}
-# The contents of this file are included only for GitLab.com URLs
+# The contents of this file are included only for GitLab URLs
 [includeIf "hasconfig:remote.*.url:git@**gitlab**:**/**"]
-        # Edit this line to point to your alternative configuration file
         path = ~/.gitconfig-gitlab
 [includeIf "hasconfig:remote.*.url:ssh://git@**gitlab**:**/**/**"]
-        # Edit this line to point to your alternative configuration file
         path = ~/.gitconfig-gitlab
 [includeIf "hasconfig:remote.*.url:http*://**gitlab**/**/**"]
-        # Edit this line to point to your alternative configuration file
         path = ~/.gitconfig-gitlab
 {%@@ endif @@%}
 

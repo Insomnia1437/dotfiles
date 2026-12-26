@@ -194,11 +194,9 @@ check it using
 
 ### Acknowledgement
 - [deadc0de6/dotdrop/](https://github.com/deadc0de6/dotdrop/)
-- [tmux-plugins/tpm](https://github.com/tmux-plugins/tpm)
 - [catppuccin/catppuccin](https://github.com/catppuccin/catppuccin)
 - [gpakosz/.vim](https://github.com/gpakosz/.vim)
 - [Bash-it/bash-it](https://github.com/Bash-it/bash-it)
-- [alacritty/alacritty-theme](https://github.com/alacritty/alacritty-theme)
 - [alacritty/alacritty](https://github.com/alacritty/alacritty)
 - [rupa/z](https://github.com/rupa/z)
 - [zsh-users/zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)

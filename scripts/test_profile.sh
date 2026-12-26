@@ -135,8 +135,12 @@ with open(sys.argv[1], "r", encoding="utf-8") as config:
 PY
 fi
 
-if [ -f "$install_home/.config/alacritty/alacritty.toml" ]; then
-    python3 - "$install_home/.config/alacritty/alacritty.toml" <<'PY'
+for toml_file in \
+    "$install_home/.config/alacritty/alacritty.toml" \
+    "$install_home/.config/alacritty/catppuccin_latte.toml"
+do
+    if [ -f "$toml_file" ]; then
+        python3 - "$toml_file" <<'PY'
 import sys
 
 try:
@@ -147,7 +151,8 @@ except ModuleNotFoundError:
 with open(sys.argv[1], "rb") as config:
     tomllib.load(config)
 PY
-fi
+    fi
+done
 
 HOME="$install_home" vim -Nu "$install_home/.vimrc" -n -es +'qa!'
 

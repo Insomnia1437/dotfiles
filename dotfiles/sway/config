@@ -27,9 +27,21 @@ client.urgent           #d20f39 #eff1f5 #4c4f69 #d20f39 #d20f39
 client.placeholder      #8c8fa1 #e6e9ef #6c6f85 #8c8fa1 #8c8fa1
 client.background       #eff1f5
 
-exec --no-startup-id waybar
-exec --no-startup-id mako
-exec --no-startup-id nm-applet --indicator
+# Generic laptop touchpad defaults (hardware-specific overrides live in config.d/)
+input type:touchpad {
+    dwt enabled
+    tap enabled
+    natural_scroll enabled
+    middle_emulation enabled
+    tap_button_map lrm
+}
+
+bar {
+    swaybar_command waybar
+}
+
+exec mako
+exec nm-applet --indicator
 
 bindsym $mod+Return exec $term
 bindsym $mod+d exec $menu

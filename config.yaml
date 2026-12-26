@@ -53,7 +53,7 @@ variables:
 dynvariables:
   # USER: "echo $USER"
   GIT_HASCONFIG_REMOTE_URL: >-
-    git --version | awk '{ split($3, v, "."); if (v[1] > 2 || (v[1] == 2 && v[2] >= 36)) print "YES"; else print "NO" }'
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --version | awk '{ split($3, v, "."); if (v[1] > 2 || (v[1] == 2 && v[2] >= 36)) print "YES"; else print "NO" }'
   PINENTRY_MAC: command -v pinentry-mac || true
   GIT_EMAIL: echo "{{@@ GIT_EMAIL_B64 @@}}" | base64 --decode
   GIT_NAME: echo "{{@@ GIT_NAME_B64 @@}}" | base64 --decode
@@ -70,11 +70,9 @@ actions:
     check_git_local: test -e {{@@ INSTALL_HOME @@}}/.gitconfig.local || (touch {{@@ INSTALL_HOME @@}}/.gitconfig.local && chmod 600 {{@@ INSTALL_HOME @@}}/.gitconfig.local)
     install_ssh_config: bash {{@@ REPO_SCRIPT_PATH @@}}/install_ssh_config.sh {{@@ INSTALL_HOME @@}}
     secure_gnupg_dir: bash {{@@ REPO_SCRIPT_PATH @@}}/secure_gnupg_dir.sh {{@@ INSTALL_HOME @@}}
-    install_tpm: "{{@@ INSTALL_GIT_SH @@}} https://github.com/tmux-plugins/tpm {{@@ INSTALL_HOME @@}}/.tmux/plugins/tpm"
     install_fzf: >-
       bash "{{@@ REPO_SCRIPT_PATH @@}}/install_fzf.sh"
       "{{@@ INSTALL_HOME @@}}" "{{@@ FZF_VERSION @@}}"
-    install_alacritty_theme: "{{@@ INSTALL_GIT_SH @@}} https://github.com/alacritty/alacritty-theme {{@@ INSTALL_HOME @@}}/.config/alacritty/themes"
     install_zsh_autosuggestions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-autosuggestions {{@@ INSTALL_HOME @@}}/.local/share/zsh/plugins/zsh-autosuggestions"
     install_zsh_completions: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-completions {{@@ INSTALL_HOME @@}}/.local/share/zsh/plugins/zsh-completions"
     install_zsh_syntax_highlighting: "{{@@ INSTALL_GIT_SH @@}} https://github.com/zsh-users/zsh-syntax-highlighting {{@@ INSTALL_HOME @@}}/.local/share/zsh/plugins/zsh-syntax-highlighting"
@@ -123,8 +121,6 @@ dotfiles:
     src: tmux/tmux.conf
     dst: "{{@@ INSTALL_HOME @@}}/.tmux.conf"
     chmod: "644"
-    actions:
-      - install_tpm
   f_screenrc:
     src: screen/screenrc
     dst: "{{@@ INSTALL_HOME @@}}/.screenrc"
@@ -133,8 +129,10 @@ dotfiles:
     src: alacritty/alacritty.toml
     dst: "{{@@ INSTALL_HOME @@}}/.config/alacritty/alacritty.toml"
     chmod: "644"
-    actions:
-      - install_alacritty_theme
+  f_alacritty_theme:
+    src: alacritty/catppuccin_latte.toml
+    dst: "{{@@ INSTALL_HOME @@}}/.config/alacritty/catppuccin_latte.toml"
+    chmod: "644"
   d_zsh:
     src: zsh/config
     dst: "{{@@ INSTALL_HOME @@}}/.config/zsh"
@@ -190,9 +188,13 @@ dotfiles:
     src: sway/config
     dst: "{{@@ INSTALL_HOME @@}}/.config/sway/config"
     chmod: "644"
+  f_sway_idle_config:
+    src: sway/idle.conf
+    dst: "{{@@ INSTALL_HOME @@}}/.config/sway/config.d/10-idle.conf"
+    chmod: "644"
   f_sway_t480_config:
     src: sway/t480.conf
-    dst: "{{@@ INSTALL_HOME @@}}/.config/sway/config.d/t480.conf"
+    dst: "{{@@ INSTALL_HOME @@}}/.config/sway/config.d/90-t480.conf"
     chmod: "644"
   f_desktop_bg:
     src: misc/bliss_windows.jpeg
@@ -274,6 +276,7 @@ profiles:
   feature-alacritty:
     dotfiles:
       - f_alacritty
+      - f_alacritty_theme
 
   desktop-lxde:
     dotfiles:
@@ -313,6 +316,7 @@ profiles:
     dotfiles:
       - f_locale_conf
       - f_sway_config
+      - f_sway_idle_config
       - f_sway_t480_config
       - f_desktop_bg
       - f_swaylock_config

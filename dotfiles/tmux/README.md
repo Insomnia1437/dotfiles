@@ -1,125 +1,83 @@
-# tmux
+# Tmux Configuration & Quick Reference
 
-> This is a personnal quick reference for tmux configuration
+A zero-plugin tmux configuration with a native Catppuccin Latte status bar (both plain-text and Nerd Font variants), OSC 52 clipboard passthrough, vi copy-mode bindings, and runtime version guards from tmux 1.8 through 3.x.
 
-## Usage
-On some `choose-*` pane, e.g., `choose-buffer` pane, following keys can be used
+> Prefix key: `Ctrl-a` (`C-a`, matching GNU Screen). Send a literal `C-a` to the inner shell with `C-a C-a`.
 
-`prefix =`, choose-buffer
-- Enter 	Paste selected buffer
-- Up 	Select previous buffer
-- Down 	Select next buffer
-- C-s 	Search by name or content
-- n 	Repeat last search
-- t 	Toggle if buffer is tagged
-- T 	Tag no buffers
-- C-t 	Tag all buffers
-- p 	Paste selected buffer
-- P 	Paste tagged buffers
-- d 	Delete selected buffer
-- D 	Delete tagged buffers
-- e 	Open the buffer in an editor
-- f 	Enter a format to filter items
-- O 	Change sort field
-- r 	Reverse sort order
-- v 	Toggle preview
-- q 	Exit mode
+---
 
-## tmux option
+## 1. Custom Keymaps
 
-- `-2`, `-T 256`, assume the terminal supports 256 colours
-- `-T  features`, set terminal features
-`-S socket-path`
+| Key | Action |
+|---|---|
+| `C-a r` | Reload `~/.tmux.conf` |
+| `C-a m` | Toggle mouse mode (`ON` / `OFF`) |
+| `C-a c` | New window in the current pane's working directory |
+| `C-a \|` / `C-a -` | Split pane horizontally (side-by-side) / vertically (stacked) in current directory |
+| `C-a C-h/j/k/l` | Move focus to Left / Down / Up / Right pane (repeatable) |
+| `C-a H/J/K/L` | Resize current pane by 5 cells (repeatable) |
+| `C-a j` | Join a pane from another window (`join-pane -s`) |
+| `C-a s` | Send current pane to another window (`join-pane -t`) |
+| `v` / `C-v` / `y` (copy-mode) | Begin selection / toggle rectangular block selection / copy & exit (vi mode, tmux >= 2.4) |
 
-## frequently used options 
-- `-t`,  argument is one of target-client, target-session, target-window, or target-pane. e.g., `mysession:mywindow.1`
-- `-F`, format
-- `-f`, filter is a specifal format. If it evaluates to zero, the item in the list is not shown, otherwise it is shown.
-- `-p`, `-w`, `-s`, `-g`: panel, window, server, global
-## command types
-There are several types of commands/options.
-- client and sessions
-- windows and panes
-- copy mode
-- arrangements of pane
-- layout of panes
-- key bindings
-### key table
-- prefix (with prefix)
-- root (no prefix)
-- copy-mode
-- copy-mode-vi
+### Clipboard & Mouse Tips (macOS / Linux / Windows MobaXterm)
 
-### some important commands
-#### bind-key
-`bind-key [-nr] [-N note] [-T key-table] key command [argument ...]`, alias: `bind`
-- `-n`, means `-T root`
-- `-r`, use together with `repeat-time ms`, means this command can be repeated without pressing the prefix-key again. Repeat is enabled for the default keys bound to the `resize-pane` command.
-- `N`, add notes
+- `set-clipboard on` (OSC 52) lets tmux copy-mode selections write directly to your local clipboard over SSH in supporting terminals (Alacritty, Windows Terminal, iTerm2, modern MobaXterm).
+- To bypass tmux mouse capture and use native terminal drag-to-copy (especially in MobaXterm), hold **`Shift`** while dragging with the mouse, or temporarily toggle mouse mode with `C-a m`.
 
-#### set-option
-`set-option [-aFgopqsuUw] [-t target-pane] option value`, alias: `set`
-- `-o`, prevents setting an option that is already set
-- `-u`, unsets an option
-- `-a`, append
+---
 
-#### show-options
-- `-H`, hooks
-- `-A`, inherited from a parent set of options
-```
-# server options
-tmux show -s
-# pane options
-tmux show -p
-# window options
-tmux show -w
-# session options
-tmux show
-# global session or window options
-tmux show -g
-```
-## format
-https://man.archlinux.org/man/tmux.1#FORMATS
+## 2. Useful Built-in Tmux Shortcuts
 
-- basic format: 
-Use `#{` and `}`,  e.g., `#{session_name}`
-- conditional: 
-`#{?a,b,c}`, e.g., `#{?session_attached,attached,not attached}`
-    - nested conditional: 
-    `,` and `}` are escaped. e.g., `#{?pane_in_mode,#[fg=white#,bg=red],#[fg=red#,bg=white]}`
-- string compare: 
-`==`, `!=`, `<`, `>`, `<=` or `>=` and a colon. e.g., `#{==:#{host},myhost}`
-- AND and OR:
-`&&`, `||` e.g., `#{||:#{pane_in_mode},#{alternate_on}}`
-- fnmatch or regex: 
-`m`, `/ri` means regex and ignore case, e.g., `#{m:*foo*,#{host}}` or `#{m/ri:^A,MYVAR}`
-- content search in a pane: 
-`#{C/r:^Start}`
-- Numeric operators: 
-    - `e`, e.g.,`#{e|*|f|4:5.5,3}` means multiplies 5.5 by 3 for a result with four decimal places
-    - `+`, `-`, `*`, `/`, `m` or `%%` (mod), `==`, `!=` ...
-    - `a` for ascii. `#{a:98}` gets `b`
-    - `c` for six-digit hexadecimal RGB value.
-- string length:
-    - `=`, `#{=5:pane_title}` gets first five characters. 
-    - `#{=-5:pane_title}` is last five
-    - `#{=/5/...:pane_title}` gets "...TITLE"
-    - `p` pad string. `#{p10:pane_title}`
-    - `n`, string length `#{n:window_name}`
-    - `t`, timestamp, `#{t:window_activity}`, `f` for custom format. e.g., `#{t/f/%%H#:%%M:window_activity}`
-- path:
-    - `b:` basename
-    - `d:` dirname
-- other:
-    - `q:` escape
-    - `h` escape `#`
-    - `E:` expand the format twice
-    - `T:` like `E:`, also expands timestamp format
-    - `S:`, `W:`, `P:` or `L:`, loop over each session, window, pane or client and insert the format once for each.
-    - `N:`, window/session name exist. `N/w:foo` for windows, `N/s:foo` for session
-    - `l`, do not expand
-    - `#(uptime)`, run shell command
-    - `s|foo/|bar/|:`, substitution
+### Sessions, Windows & Panes
 
-## styles
-- when used in format, enclosed in `#[` and `]`
+| Key / Command | Description |
+|---|---|
+| `C-a d` | Detach from current session |
+| `C-a $` / `C-a ,` | Rename current session / current window |
+| `C-a w` | Interactive tree picker for sessions and windows |
+| `C-a n` / `C-a p` / `C-a l` | Next window / previous window / toggle last window |
+| `C-a z` | Toggle zoom (fullscreen) for the current pane |
+| `C-a !` | Break current pane out into its own window |
+| `C-a {` / `C-a }` | Swap current pane backward / forward |
+| `C-a Space` | Cycle through preset pane layouts |
+| `C-a q` | Flash pane numbers (press digit to jump) |
+| `C-a [` | Enter scroll / copy mode (`q` or `Esc` to exit, `/` and `?` to search) |
+| `C-a ]` | Paste most recent tmux buffer |
+| `C-a =` | Interactive `choose-buffer` paste picker |
+| `C-a :` | Open tmux command prompt |
+
+### `choose-buffer` (`C-a =`) Keys
+
+- `Enter` / `p` / `P`: paste selected / tagged buffers
+- `Up` / `Down`: move selection; `C-s` / `n`: search / repeat search
+- `t` / `T` / `C-t`: tag / untag / tag all
+- `d` / `D`: delete selected / tagged buffers
+- `e`: open buffer in `$EDITOR`; `v`: toggle preview; `f`: filter; `O` / `r`: sort / reverse; `q`: quit
+
+---
+
+## 3. Tmux CLI & Format Reference
+
+### Useful CLI Flags
+
+- `-2` / `-T 256`: force 256-color support; `-T features`: set terminal features; `-S socket-path`: custom socket
+- `-t target`: `session:window.pane` (e.g., `mysession:mywindow.1`)
+- `-F format` / `-f filter`: format output and filter non-zero entries
+- Scope flags: `-p` (pane), `-w` (window), `-s` (server), `-g` (global)
+
+### Core Commands
+
+- `bind-key [-nr] [-N note] [-T key-table] key command [arg ...]`: `-n` = `-T root`, `-r` = repeatable within `repeat-time`
+- `set-option [-aFgopqsuUw] [-t target] option value`: `-a` append, `-o` only if unset, `-u` unset
+- `show-options`: `tmux show -s` (server), `-p` (pane), `-w` (window), `-g` (global), `-H` (hooks), `-A` (inherited)
+
+### Format Strings (`man tmux` -> FORMATS)
+
+- Basic variable: `#{session_name}`
+- Conditional: `#{?a,b,c}` (nested `,` and `}` escaped as `#,` and `#}`)
+- Comparisons & logic: `#{==:#{host},myhost}`, `#{||:a,b}`, `#{&&:a,b}`, `#{m/ri:^A,MYVAR}`, `#{C/r:^Start}`
+- Math & char ops: `#{e|*|f|4:5.5,3}`, `#{a:98}` -> `b`, `#{c:...}`
+- String / time / path modifiers: `#{=5:pane_title}`, `#{=-5:pane_title}`, `#{p10:pane_title}`, `#{n:window_name}`, `#{t/f/%%H#:%%M:window_activity}`, `#{b:pane_current_path}` (basename), `#{d:pane_current_path}` (dirname)
+- Escaping & loops: `q:` quote, `h` escape `#`, `E:` double-expand, `T:` expand strftime, `S:`/`W:`/`P:`/`L:` iterate, `l` literal, `#(cmd)` shell output, `s|foo/|bar/|:` substitute
+- Inline styles inside formats: `#[fg=#4c4f69,bg=#ccd0da,bold]`

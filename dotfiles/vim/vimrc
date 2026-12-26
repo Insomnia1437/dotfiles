@@ -1,22 +1,8 @@
-" -- theme -----------------------------------------------------------------
-if $TERM_PROGRAM ==# "Apple_Terminal"
-    "  for old terminals which do not support TrueColor like macOS Terminal 
-    set background=light
-    colorscheme shine " other themes: morning peachpuff desert
-    hi Normal ctermbg=NONE
-else
-    if has("termguicolors")
-        " enable true color
-        set termguicolors
-    endif
-    " set termguicolors
-    colorscheme catppuccin_latte
-endif
 " Based on https://github.com/gpakosz/.vim/blob/vanilla/.vimrc
 " -- bootstrap -----------------------------------------------------------------
 
+set nocompatible    " must be first: use Vim defaults instead of legacy Vi mode
 set encoding=utf-8  " set vim encoding to UTF-8
-set nocompatible    " the future is now, use vim defaults instead of vi ones
 set nomodeline      " disable mode lines (security measure)
 set history=1000    " boost commands and search patterns history
 set undolevels=1000 " boost undo levels
@@ -25,7 +11,9 @@ if exists("+shellslash")
   set shellslash    " expand filenames with forward slash
 endif
 
-set timeoutlen=500      " time in milliseconds for a key sequence to complete
+set timeoutlen=500  " time in ms for mapped key sequences to complete
+set ttimeout        " enable separate timeout for terminal key codes
+set ttimeoutlen=10  " eliminate Esc delay in terminal/SSH/tmux sessions
 let mapleader=","       " change leader key to ,
 let maplocalleader=","  " change local leader key to ,
 
@@ -36,20 +24,30 @@ nnoremap <leader>ev :vsplit $MYVIMRC<CR>
 nnoremap <leader>sv :source $MYVIMRC<CR>:redraw<CR>:echo $MYVIMRC 'reloaded'<CR>
 
 
-" -- ConEmu integration --------------------------------------------------------
-" https://github.com/Maximus5/ConEmu
-if !empty($CONEMUBUILD)
-  set term=xterm
-  set t_Co=256
-  let &t_AB="\e[48;5;%dm"
-  let &t_AF="\e[38;5;%dm"
+" -- theme ---------------------------------------------------------------------
+
+if $TERM_PROGRAM ==# "Apple_Terminal"
+  " macOS Terminal.app lacks TrueColor support
+  set background=light
+  colorscheme shine " other themes: morning peachpuff desert
+  hi Normal ctermbg=NONE
+else
+  if has("termguicolors")
+    " Vim inside tmux/screen on older terminfo needs explicit 24-bit sequences
+    if !has("gui_running") && &term =~# '\%(screen\|tmux\)'
+      let &t_8f = "\<Esc>[38;2;%lu;%lu;%lum"
+      let &t_8b = "\<Esc>[48;2;%lu;%lu;%lum"
+    endif
+    set termguicolors
+  endif
+  colorscheme catppuccin_latte
 endif
 
 
 " -- tmux integration ----------------------------------------------------------
 
-" make arrow keys, home/end/pgup/pgdown, and function keys work when inside tmux
-if exists('$TMUX') && (system("tmux show-options -wg xterm-keys | cut -d' ' -f2") =~ '^on')
+" Legacy Vim (< 8.2) needs explicit xterm-style key codes inside tmux
+if exists('$TMUX') && v:version < 802 && (system("tmux show-options -wgv xterm-keys 2>/dev/null") =~ '^on')
   " tmux will send xterm-style keys when its xterm-keys option is on
   " add 'setw -g xterm-keys on' to your ~/.tmux.conf
   execute "set <xUp>=\e[1;*A"
@@ -93,30 +91,30 @@ endif
 
 let &backupdir=s:vimdir . "/backup//"  " backups location
 let &directory=s:vimdir . "/tmp//"     " swap location
+let s:actual_backupdir = substitute(&backupdir, '//$', '', '')
+let s:actual_directory = substitute(&directory, '//$', '', '')
+let s:actual_undodir = s:vimdir . "/undo"
 
 if exists("*mkdir")
-  if !isdirectory(s:vimdir)
-    call mkdir(s:vimdir, "p")
-  endif
-  let s:actual_backupdir = substitute(&backupdir, '//$', '', '')
-  let s:actual_directory = substitute(&directory, '//$', '', '')
-  
-  if !isdirectory(s:actual_backupdir)
-    call mkdir(s:actual_backupdir, "p")
-  endif
-  if !isdirectory(s:actual_directory)
-    call mkdir(s:actual_directory, "p")
-  endif
+  for s:dir in [s:vimdir, s:actual_backupdir, s:actual_directory, s:actual_undodir]
+    if !isdirectory(s:dir)
+      call mkdir(s:dir, "p")
+    endif
+  endfor
 endif
 
 set backupskip+=*.tmp " skip backup for *.tmp
 
 if has("persistent_undo")
-  let &undodir=s:actual_backupdir
+  let &undodir = s:actual_undodir . "//"
   set undofile  " enable persistent undo
 endif
 
-let &viminfo=&viminfo . ",n" . s:vimdir . "/.viminfo" " viminfo location
+if exists("+viminfofile")
+  let &viminfofile = s:vimdir . "/.viminfo"
+elseif &viminfo !~# ',n'
+  let &viminfo = &viminfo . ",n" . s:vimdir . "/.viminfo"
+endif
 
 " -- file type detection -------------------------------------------------------
 
@@ -129,9 +127,12 @@ filetype indent on  " indent based on file type syntax
 
 set wildmenu                    " enable tab completion menu
 set wildmode=longest:full,full  " complete till longest common string, then full
+if exists("+wildoptions")
+  set wildoptions=pum           " vertical completion popup menu (Vim 8.2+)
+endif
 set wildignore+=.git            " ignore the .git directory
 set wildignore+=*.DS_Store      " ignore Mac finder/spotlight crap
-if exists ("&wildignorecase")
+if exists("&wildignorecase")
   set wildignorecase
 endif
 
@@ -240,6 +241,9 @@ nnoremap <silent> <leader>l :set list! list?<CR>
 
 set noerrorbells      " shut up
 set visualbell t_vb=  " use visual bell instead of error bell
+if exists("+belloff")
+  set belloff=all     " silence all terminal bells cleanly (Vim 7.4.793+)
+endif
 set mousehide         " hide mouse pointer when typing
 
 if exists("+showtabline")
@@ -324,7 +328,7 @@ set linespace=2
 
 if has("folding")
   set foldenable        " enable folding
-  set foldmethod=syntax " fold based on syntax highlighting
+  set foldmethod=indent " indent folding stays fast on large files
   set foldlevelstart=99 " start editing with all folds open
 
   " toggle folds
@@ -368,8 +372,16 @@ if has("folding")
   endfunction
 endif
 
-" highlight SCM merge conflict markers
-match ErrorMsg '^\(<\|=\|>\)\{7\}\([^=].\+\)\?$'
+" highlight SCM merge conflict markers across all windows (survives :match none)
+if has("autocmd") && exists("*matchadd")
+  augroup conflict_markers
+    autocmd!
+    autocmd VimEnter,WinEnter,BufWinEnter *
+          \ if !exists("w:conflict_match_id") |
+          \   let w:conflict_match_id = matchadd("ErrorMsg", '^\(<\|=\|>\)\{7\}\([^=].\+\)\?$') |
+          \ endif
+  augroup END
+endif
 
 
 " -- buffers -------------------------------------------------------------------
@@ -378,13 +390,20 @@ set nobomb            " don't clutter files with Unicode BOMs
 set hidden            " enable switching between buffers without saving
 set switchbuf=usetab  " switch to existing tab then window when switching buffer
 set autoread          " auto read files changed only from the outside of ViM
-if has("persistent_undo") && (&undofile)
-  set autowriteall    " auto write changes if persistent undo is enabled
-endif
-set fsync             " sync after write
 set confirm           " ask whether to save changed files
 
 if has("autocmd")
+  augroup large_files
+    autocmd!
+    " Disable heavy features on files larger than 2 MB (e.g. logs/data on NFS)
+    autocmd BufReadPre *
+          \ if getfsize(expand("<afile>")) > 2097152 |
+          \   setlocal noswapfile bufhidden=unload nocursorline |
+          \   if exists("+undofile") | setlocal noundofile | endif |
+          \   if exists("+foldenable") | setlocal nofoldenable | endif |
+          \   if has("syntax") | syntax off | endif |
+          \ endif
+  augroup END
   augroup trailing_spaces
     autocmd!
     "autocmd BufWritePre * :%s/\s\+$//e " remove trailing spaces before saving
@@ -402,13 +421,11 @@ nnoremap <silent> <leader>cd :cd %:p:h<CR>
 " switch between last two files
 nnoremap <leader><Tab> <c-^>
 
-" <leader>w writes the whole buffer to the current file
+" <leader>w writes the whole buffer to the current file (Normal mode only so ',' in Insert never lags)
 nnoremap <silent> <leader>w :w!<CR>
-inoremap <silent> <leader>w <ESC>:w!<CR>
 
 " <leader>W writes all buffers
 nnoremap <silent> <leader>W :wa!<CR>
-inoremap <silent> <leader>W <ESC>:wa!<CR>
 
 
 " -- navigation ----------------------------------------------------------------
@@ -450,20 +467,13 @@ nnoremap <C-j> <C-w>j
 nnoremap <C-k> <C-w>k
 nnoremap <C-l> <C-w>l
 
-" move cursor wihout leaving insert mode
-try
-  redir => s:backspace
-  silent! execute 'set ' 't_kb?'
-  redir END
-  if s:backspace !~ '\^H'
-    inoremap <C-h> <C-o>h
-    inoremap <C-j> <C-o>j
-    inoremap <C-k> <C-o>k
-    inoremap <C-l> <C-o>l
-  endif
-finally
-  redir END
-endtry
+" move cursor without leaving insert mode (only if Backspace isn't Ctrl-H)
+if !exists("&t_kb") || (&t_kb !=# "\x08" && &t_kb !~# '\^H')
+  inoremap <C-h> <C-o>h
+  inoremap <C-j> <C-o>j
+  inoremap <C-k> <C-o>k
+  inoremap <C-l> <C-o>l
+endif
 
 " switch between windows by hitting <Tab> twice
 nnoremap <silent> <Tab><Tab> <C-w>w
@@ -476,7 +486,6 @@ map <S-Right> <C-w>>
 
 " <leader>q quits the current window
 nnoremap <silent> <leader>q :q<CR>
-inoremap <silent> <leader>q <ESC>:q<CR>
 
 " create a new tab
 nnoremap <silent> <leader>t :tabnew<CR>
@@ -510,6 +519,9 @@ nnoremap ` '
 set showmode      " always show the current editing mode
 set nowrap        " don't wrap lines
 set linebreak     " yet if enabled break at word boundaries
+if exists("+breakindent")
+  set breakindent " preserve indentation on wrapped lines (Vim 7.4.338+)
+endif
 
 if has("multi_byte")  " if multi_byte is available,
   set showbreak=↪     " use pretty Unicode marker
@@ -663,15 +675,13 @@ vnoremap <silent>- :m '>+1<CR>gv=gv
 " move visual selection up
 vnoremap <silent>_ :m '<-2<CR>gv=gv
 
-" change cursor to vertical bar in insert mode when using iTerm2
-if $TERM_PROGRAM == 'iTerm.app'
-  if exists('$TMUX')
-    let &t_SI = "\<Esc>Ptmux;\<Esc>\<Esc>]50;CursorShape=1\x7\<Esc>\\"
-    let &t_EI = "\<Esc>Ptmux;\<Esc>\<Esc>]50;CursorShape=0\x7\<Esc>\\"
-  else
-    let &t_SI = "\<Esc>]50;CursorShape=1\x7"
-    let &t_EI = "\<Esc>]50;CursorShape=0\x7"
+" Change cursor shape by mode on DECSCUSR-capable terminals (Alacritty, Konsole, WT, tmux, iTerm2)
+if !has("gui_running") && $TERM_PROGRAM !=# "Apple_Terminal" && &term =~# '\%(xterm\|alacritty\|tmux\|screen\|rxvt\|foot\|kitty\|wezterm\)'
+  let &t_SI = "\<Esc>[6 q"  " steady bar in Insert mode
+  if exists("&t_SR")
+    let &t_SR = "\<Esc>[4 q"  " steady underline in Replace mode (Vim 8.0+)
   endif
+  let &t_EI = "\<Esc>[2 q"  " steady block in Normal mode
 endif
 
 nnoremap Q <NOP>
@@ -705,7 +715,6 @@ endif
 set ignorecase  " case insensitive search
 set smartcase   " case insensitive only if search pattern is all lowercase
                 "   (smartcase requires ignorecase)
-set gdefault    " search/replace globally (on a line) by default
 
 " temporarily disable search highlighting
 nnoremap <silent> <leader><Space> :nohlsearch<CR>:match none<CR>:2match none<CR>:3match none<CR>
@@ -713,10 +722,10 @@ nnoremap <silent> <leader><Space> :nohlsearch<CR>:match none<CR>:2match none<CR>
 " highlight all instances of the current word where the cursor is positioned
 nnoremap <silent> <leader>hs :setl hls<CR>:let @/="\\<<C-r><C-w>\\>"<CR>
 
-" use <leader>h1, <leader>h2, <leader>h3 to highlight words in different colors
-nnoremap <silent> <leader>h1 :highlight Highlight1 ctermfg=0 ctermbg=226 guifg=Black guibg=Yellow<CR> :execute 'match Highlight1 /\<<C-r><C-w>\>/'<cr>
-nnoremap <silent> <leader>h2 :highlight Highlight2 ctermfg=0 ctermbg=51 guifg=Black guibg=Cyan<CR> :execute '2match Highlight2 /\<<C-r><C-w>\>/'<cr>
-nnoremap <silent> <leader>h3 :highlight Highlight3 ctermfg=0 ctermbg=46 guifg=Black guibg=Green<CR> :execute '3match Highlight3 /\<<C-r><C-w>\>/'<cr>
+" use <leader>h1, <leader>h2, <leader>h3 to highlight words in Catppuccin Latte accents
+nnoremap <silent> <leader>h1 :highlight Highlight1 ctermfg=255 ctermbg=172 guifg=#EFF1F5 guibg=#DF8E1D<CR>:execute 'match Highlight1 /\<<C-r><C-w>\>/'<CR>
+nnoremap <silent> <leader>h2 :highlight Highlight2 ctermfg=255 ctermbg=38 guifg=#EFF1F5 guibg=#04A5E5<CR>:execute '2match Highlight2 /\<<C-r><C-w>\>/'<CR>
+nnoremap <silent> <leader>h3 :highlight Highlight3 ctermfg=255 ctermbg=70 guifg=#EFF1F5 guibg=#40A02B<CR>:execute '3match Highlight3 /\<<C-r><C-w>\>/'<CR>
 
 " very magic search patterns
 " everything but '0'-'9', 'a'-'z', 'A'-'Z' and '_' has a special meaning
@@ -726,23 +735,12 @@ nnoremap <silent> <leader>h3 :highlight Highlight3 ctermfg=0 ctermbg=46 guifg=Bl
 "vnoremap ? ?\v
 "cnoremap %s/ %s/\v
 
-" replace word under cursor
-nnoremap <leader>; :%s/\<<C-r><C-w>\>//<Left>
+" replace word under cursor globally on all lines
+nnoremap <leader>; :%s/\<<C-r><C-w>\>//g<Left><Left>
 
-
-function! BlinkMatch(t)
-    let [l:bufnum, l:lnum, l:col, l:off] = getpos('.')
-    let l:current = '\c\%#'.@/
-    let l:highlight = matchadd('IncSearch', l:current, 1000)
-    redraw
-    exec 'sleep ' . float2nr(a:t * 1000) . 'm'
-    call matchdelete(l:highlight)
-    redraw
-endfunction
-
-" center screen on next/previous match, blink current match
-noremap <silent> n nzzzv:call BlinkMatch(0.2)<CR>
-noremap <silent> N Nzzzv:call BlinkMatch(0.2)<CR>
+" center screen on next/previous match (uses CurSearch on Vim 9.0+ with zero sleep delay)
+noremap <silent> n nzzzv
+noremap <silent> N Nzzzv
 
 
 function! GetVisualSelection()
@@ -762,7 +760,7 @@ xnoremap # <ESC>?<C-r>=substitute(escape(GetVisualSelection(), '\/.*$^~[]'), "\n
 xnoremap / <ESC>/<C-r>=substitute(escape(GetVisualSelection(), '\/.*$^~[]'), "\n", '\\n', "g")<CR>
 
 " prepare substitution based on visually selected area
-xnoremap & <ESC>:%s/<C-r>=substitute(escape(GetVisualSelection(), '\/.*$^~[]'), "\n", '\\n', "g")<CR>/
+xnoremap & <ESC>:%s/<C-r>=substitute(escape(GetVisualSelection(), '\/.*$^~[]'), "\n", '\\n', "g")<CR>//g<Left><Left>
 
 
 " -- spell checking ------------------------------------------------------------

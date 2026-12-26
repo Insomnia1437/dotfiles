@@ -2,9 +2,10 @@
 
 # Usage:
 #   source ~/.tcshrc.epics R3.15.9
-#   source ~/.tcshrc.epics R7.0.8
+#   source ~/.tcshrc.epics R7.0.8 /opt
 
 set requested_version = "R7.0.8"
+set epics_root = "${HOME}"
 
 if ( $#argv >= 1 ) then
     if ( "$argv[1]" =~ R3* || "$argv[1]" =~ R7* ) then
@@ -15,13 +16,82 @@ if ( $#argv >= 1 ) then
     endif
 endif
 
-setenv EPICS_HOST_ARCH \
-    `bash "${HOME}/.config/dotfiles/scripts/epics_host_arch.sh"`
+if ( $#argv >= 2 ) then
+    if ( "$argv[2]" != "" ) then
+        set epics_root = "$argv[2]"
+    endif
+endif
 
-# Remove paths belonging to the previously selected EPICS version.
-if ( $?EPICS_VERSION ) then
-    set old_base_bin = "${HOME}/epics/${EPICS_VERSION}/base/bin/${EPICS_HOST_ARCH}"
-    set old_extensions_bin = "${HOME}/epics/${EPICS_VERSION}/extensions/bin/${EPICS_HOST_ARCH}"
+# Detect EPICS_HOST_ARCH in pure tcsh without relying on external repo paths or bash.
+if ( ! $?_EPICS_ORIG_HOST_ARCH ) then
+    set _epics_os = "`uname -s`"
+    set _epics_arch = "`uname -m`"
+    set _epics_detected_arch = ""
+
+    switch ( "$_epics_os" )
+        case "Linux":
+            switch ( "$_epics_arch" )
+                case "x86_64":
+                    set _epics_detected_arch = "linux-x86_64"
+                    breaksw
+                case "i*86":
+                    set _epics_detected_arch = "linux-x86"
+                    breaksw
+                case "arm*":
+                    set _epics_detected_arch = "linux-arm"
+                    breaksw
+                case "aarch64*":
+                    set _epics_detected_arch = "linux-aarch64"
+                    breaksw
+                default:
+                    echo "Unknown Linux architecture: $_epics_arch"
+                    breaksw
+            endsw
+            breaksw
+
+        case "Darwin":
+            switch ( "$_epics_arch" )
+                case "x86_64":
+                case "i386":
+                    set _epics_detected_arch = "darwin-x86"
+                    breaksw
+                case "arm*":
+                case "aarch64*":
+                    set _epics_detected_arch = "darwin-aarch64"
+                    breaksw
+                default:
+                    echo "Unknown macOS architecture: $_epics_arch"
+                    breaksw
+            endsw
+            breaksw
+
+        default:
+            echo "Unsupported operating system: $_epics_os"
+            breaksw
+    endsw
+
+    if ( "$_epics_detected_arch" != "" ) then
+        setenv _EPICS_ORIG_HOST_ARCH "$_epics_detected_arch"
+        if ( ! $?EPICS_HOST_ARCH ) then
+            setenv EPICS_HOST_ARCH "$_epics_detected_arch"
+        endif
+    endif
+    unset _epics_os _epics_arch _epics_detected_arch
+endif
+
+# Remove paths belonging to the previously selected EPICS version (before changing arch).
+if ( $?EPICS_VERSION && $?EPICS_HOST_ARCH ) then
+    if ( $?EPICS_BASE ) then
+        set old_base_bin = "${EPICS_BASE}/bin/${EPICS_HOST_ARCH}"
+    else
+        set old_base_bin = "${epics_root}/epics/${EPICS_VERSION}/base/bin/${EPICS_HOST_ARCH}"
+    endif
+
+    if ( $?EPICS_EXTENSIONS ) then
+        set old_extensions_bin = "${EPICS_EXTENSIONS}/bin/${EPICS_HOST_ARCH}"
+    else
+        set old_extensions_bin = "${epics_root}/epics/${EPICS_VERSION}/extensions/bin/${EPICS_HOST_ARCH}"
+    endif
 
     set new_path = ()
     foreach dir ( $path:q )
@@ -34,29 +104,44 @@ if ( $?EPICS_VERSION ) then
     unset old_base_bin old_extensions_bin new_path dir
 endif
 
+# Match epics.sh: EPICS 3.15 does not support linux-aarch64; restore when leaving R3.15*.
+if ( $?_EPICS_ORIG_HOST_ARCH ) then
+    if ( "$requested_version" =~ R3.15* && "$_EPICS_ORIG_HOST_ARCH" == "linux-aarch64" ) then
+        echo "Warning: EPICS 3.15 does not support linux-aarch64 host arch."
+        echo "Changing EPICS_HOST_ARCH to linux-arm."
+        setenv EPICS_HOST_ARCH "linux-arm"
+    else
+        setenv EPICS_HOST_ARCH "$_EPICS_ORIG_HOST_ARCH"
+    endif
+endif
+
 setenv EPICS_VERSION "$requested_version"
-setenv EPICS_BASE "${HOME}/epics/${EPICS_VERSION}/base"
-setenv EPICS_EXTENSIONS "${HOME}/epics/${EPICS_VERSION}/extensions"
+setenv EPICS_BASE "${epics_root}/epics/${EPICS_VERSION}/base"
+setenv EPICS_EXTENSIONS "${epics_root}/epics/${EPICS_VERSION}/extensions"
 setenv EPICS_CA_MAX_ARRAY_BYTES 10000000
 
-if ( -d "${EPICS_BASE}/bin/${EPICS_HOST_ARCH}" ) then
-    setenv PATH "${EPICS_BASE}/bin/${EPICS_HOST_ARCH}:${PATH}"
+if ( $?EPICS_HOST_ARCH ) then
+    if ( -d "${EPICS_BASE}/bin/${EPICS_HOST_ARCH}" ) then
+        set path = ( "${EPICS_BASE}/bin/${EPICS_HOST_ARCH}" $path:q )
+    endif
+
+    if ( -d "${EPICS_EXTENSIONS}/bin/${EPICS_HOST_ARCH}" ) then
+        set path = ( "${EPICS_EXTENSIONS}/bin/${EPICS_HOST_ARCH}" $path:q )
+    endif
+
+    set -f path = ( $path:q )
 endif
 
-if ( -d "${EPICS_EXTENSIONS}/bin/${EPICS_HOST_ARCH}" ) then
-    setenv PATH "${EPICS_EXTENSIONS}/bin/${EPICS_HOST_ARCH}:${PATH}"
-endif
-
-alias cdb "cd ${EPICS_BASE}"
-alias cde "cd ${EPICS_EXTENSIONS}"
-alias cdi "cd ${HOME}/epics/${EPICS_VERSION}/ioc"
-alias cdm "cd ${HOME}/epics/${EPICS_VERSION}/modules"
-alias cded "cd ${HOME}/epics/downloads"
+alias cdb  "cd ${EPICS_BASE}"
+alias cde  "cd ${EPICS_EXTENSIONS}"
+alias cdi  "cd ${epics_root}/epics/${EPICS_VERSION}/ioc"
+alias cdm  "cd ${epics_root}/epics/${EPICS_VERSION}/modules"
+alias cded "cd ${epics_root}/epics/downloads"
 
 # Disable IOC shell history for EPICS >= 7.0.8.
 setenv EPICS_IOCSH_HISTFILE ""
 
-unset requested_version
+unset requested_version epics_root
 
 # Examples for hosts that require explicit CA/PVA address lists:
 # setenv EPICS_CA_AUTO_ADDR_LIST NO

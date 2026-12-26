@@ -151,10 +151,16 @@ dotfiles:
     dst: "{{@@ INSTALL_HOME @@}}/.fzf.sh"
     actions:
       - install_fzf
+  d_bash:
+    src: bash/config
+    dst: "{{@@ INSTALL_HOME @@}}/.config/bash"
   f_bashrc:
     src: bash/bashrc
     dst: "{{@@ INSTALL_HOME @@}}/.bashrc"
     chmod: "644"
+  d_tcsh:
+    src: tcsh/config
+    dst: "{{@@ INSTALL_HOME @@}}/.config/tcsh"
   f_tcshrc:
     src: tcsh/tcshrc
     dst: "{{@@ INSTALL_HOME @@}}/.tcshrc"
@@ -242,6 +248,7 @@ profiles:
       - f_zshrc
       - d_zsh
       - f_bashrc
+      - d_bash
       - f_vimrc
       - f_vim_theme
       - f_tmuxconf
@@ -280,6 +287,7 @@ profiles:
   feature-tcsh:
     dotfiles:
       - f_tcshrc
+      - d_tcsh
       - f_screenrc
 
   feature-tcsh-epics:

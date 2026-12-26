@@ -22,6 +22,7 @@ source ~/.config/common/runtime-platform.sh
 # Base defaults for both bash and zsh (loaded before platform/site overrides)
 source ~/.config/common/alias.sh
 source ~/.config/common/export.sh
+source ~/.config/common/helpers.sh
 source ~/.config/common/proxy.sh
 
 platform_config="${HOME}/.config/common/platform.d/${DOTFILES_PLATFORM_GROUP}.sh"

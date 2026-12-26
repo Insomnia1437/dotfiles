@@ -1,232 +1,52 @@
 # Keep non-interactive SSH, scp, rsync, and remote Git commands quiet and
 # functional. Everything below is only needed by an interactive shell.
-if ( $?prompt ) then
+if ( ! $?prompt ) exit
 
-    # -------------------------------------------------------------------------
-    # Linac environment
-    # -------------------------------------------------------------------------
+set _tcsh_conf_dir = "${HOME}/.config/tcsh/conf.d"
 
-{%@@ if SITE == "linac" @@%}
-    if ( -r /usr/users/skelton/cmd/cshrc ) then
-        source /usr/users/skelton/cmd/cshrc
+# Load modular tcsh configuration in deterministic order:
+#   05-site-linac  -> site defaults first so personal settings override them
+#   10-options     -> history (merge lock), completion behavior, jobs, time
+#   20-env         -> locale, editor, LS_COLORS, GPG_TTY, local bins, proxy
+#   30-prompt      -> two-line Catppuccin Latte friendly prompt
+#   40-keybindings -> Emacs mode, prefix history search, wordchars (^W)
+#   50-aliases     -> GNU/BSD adaptive aliases, ps/path helpers, git aliases
+#   60-completions -> built-in tcsh complete rules
+foreach _tcsh_cfg ( \
+    "${_tcsh_conf_dir}/05-site-linac.tcsh" \
+    "${_tcsh_conf_dir}/10-options.tcsh" \
+    "${_tcsh_conf_dir}/20-env.tcsh" \
+    "${_tcsh_conf_dir}/30-prompt.tcsh" \
+    "${_tcsh_conf_dir}/40-keybindings.tcsh" \
+    "${_tcsh_conf_dir}/50-aliases.tcsh" \
+    "${_tcsh_conf_dir}/60-completions.tcsh" \
+)
+    if ( -r "$_tcsh_cfg" ) then
+        source "$_tcsh_cfg"
     endif
+end
+unset _tcsh_conf_dir _tcsh_cfg
 
-    if ( "$OSTYPE" =~ linux* ) then
-        if ( -x /cont/VxWorks/vw69/wrenv.sh ) then
-            eval `/cont/VxWorks/vw69/wrenv.sh \
-                -p vxworks-6.9 -o print_env -f csh`
-        endif
-        setenv PATH "/usr/bin:${PATH}"
-    endif
+# -----------------------------------------------------------------------------
+# EPICS version helpers
+# -----------------------------------------------------------------------------
 
-    set use_pkg_tmux = 1
-    if ( -x /usr/bin/tmux ) then
-        set tmux_ver = ( `/usr/bin/tmux -V | awk '{print $2}'` )
-        if ( $#tmux_ver > 0 ) then
-            printf '%s\n' "$tmux_ver[1]" | awk '{ sub(/^[^0-9]*/, "", $0); n = split($0, a, "."); maj = a[1] + 0; min_str = (n >= 2 ? a[2] : "0"); min = min_str + 0; suf = min_str; sub(/^[0-9]+/, "", suf); if (maj > 3 || (maj == 3 && (min > 1 || (min == 1 && suf != "")))) exit 0; exit 1 }'
-            if ( $status == 0 ) then
-                set use_pkg_tmux = 0
-            endif
-        endif
-        unset tmux_ver
-    endif
+alias epics314128 "source ~/.tcshrc.epics R3.14.12.8"
+alias epics3155   "source ~/.tcshrc.epics R3.15.5"
+alias epics3159   "source ~/.tcshrc.epics R3.15.9"
+alias epics708    "source ~/.tcshrc.epics R7.0.8"
+alias epics709    "source ~/.tcshrc.epics R7.0.9"
+alias epics7010   "source ~/.tcshrc.epics R7.0.10"
+alias epics7011   "source ~/.tcshrc.epics R7.0.11"
 
-    if ( -d /usr/new/pkg/node/11.7.0_c6_x64/bin ) then
-        setenv PATH "/usr/new/pkg/node/11.7.0_c6_x64/bin:${PATH}"
-    endif
-
-    if ( $use_pkg_tmux && -d /usr/new/pkg/tmux/3.1b_x64/bin ) then
-        setenv PATH "/usr/new/pkg/tmux/3.1b_x64/bin:${PATH}"
-    endif
-
-    if ( $use_pkg_tmux && -d /usr/new/pkg/libevent/2.1.12_x64/lib ) then
-        if ( $?LD_LIBRARY_PATH ) then
-            setenv LD_LIBRARY_PATH \
-                "/usr/new/pkg/libevent/2.1.12_x64/lib:${LD_LIBRARY_PATH}"
-        else
-            setenv LD_LIBRARY_PATH "/usr/new/pkg/libevent/2.1.12_x64/lib"
-        endif
-    endif
-    unset use_pkg_tmux
-
-    if ( -x /usr/new/pkg/SAD/bin/gs ) then
-        alias sad /usr/new/pkg/SAD/bin/gs
-    endif
-{%@@ endif @@%}
-
-    # -------------------------------------------------------------------------
-    # Proxy helpers
-    # -------------------------------------------------------------------------
-
-{%@@ if USE_PROXY == "YES" @@%}
-    alias setproxy \
-        'setenv http_proxy "http://{{@@ PROXY @@}}"; \
-        setenv https_proxy "http://{{@@ PROXY @@}}"; \
-        setenv HTTP_PROXY "http://{{@@ PROXY @@}}"; \
-        setenv HTTPS_PROXY "http://{{@@ PROXY @@}}"; \
-        setenv ALL_PROXY "http://{{@@ PROXY @@}}"; \
-        setenv all_proxy "http://{{@@ PROXY @@}}"; \
-        setenv no_proxy "{{@@ NO_PROXY @@}}"; \
-        setenv NO_PROXY "{{@@ NO_PROXY @@}}"; \
-        echo "Proxy on: {{@@ PROXY @@}}"'
-
-    alias unsetproxy \
-        'unsetenv http_proxy; unsetenv https_proxy; \
-        unsetenv HTTP_PROXY; unsetenv HTTPS_PROXY; \
-        unsetenv ALL_PROXY; unsetenv all_proxy; \
-        unsetenv no_proxy; unsetenv NO_PROXY; \
-        echo "Proxy off"'
-{%@@ endif @@%}
-
-    # -------------------------------------------------------------------------
-    # Interactive behavior
-    # -------------------------------------------------------------------------
-
-    set history = 50000
-    set savehist = ( 100000 merge )
-    set histdup = erase
-    set histlit
-
-    set autolist = ambiguous
-    set matchbeep = never
-    set recexact
-    set filec
-    set nobeep
-
-    set notify
-    set listjobs = long
-    set printexitvalue
-
-    set inputmode = insert
-    set time = ( 8 "\
-Time spent in user mode   (CPU seconds) : %Us\
-Time spent in kernel mode (CPU seconds) : %Ss\
-Total time                              : %Es\
-CPU utilisation (percentage)           : %P\
-Times the process was swapped           : %W\
-Times of major page faults              : %F\
-Times of minor page faults              : %R" )
-
-    # -------------------------------------------------------------------------
-    # Prompt and locale
-    # -------------------------------------------------------------------------
-
-    set red = "%{\033[1;31m%}"
-    set green = "%{\033[0;32m%}"
-    set yellow = "%{\033[1;33m%}"
-    set blue = "%{\033[1;34m%}"
-    set magenta = "%{\033[1;35m%}"
-    set cyan = "%{\033[1;36m%}"
-    set white = "%{\033[0;37m%}"
-    set color_end = "%{\033[0m%}"
-
-    set prompt = "${blue}%n ${magenta}@ ${green}%B%m%b ${white}in ${yellow}%~ ${white}[%T] \
-${yellow}%#${color_end} "
-    set prompt2 = "%R?"
-    set prompt3 = "CORRECT> %B%R%b (y|n|e)?"
-
-    setenv LANG en_US.UTF-8
-    setenv LANGUAGE en_US.UTF-8
-    setenv LC_CTYPE en_US.UTF-8
-    setenv LESS "-iMR"
-
-    if ( ! $?TERM ) then
-        setenv TERM xterm-256color
-    endif
-
-    # -------------------------------------------------------------------------
-    # Aliases
-    # -------------------------------------------------------------------------
-
-    which vim >& /dev/null
-    if ( $status == 0 ) then
-        alias vi vim
-    endif
-
-    which less >& /dev/null
-    if ( $status == 0 ) then
-        alias more less
-    endif
-
-    alias rm "rm -i"
-    alias cp "cp -i"
-    alias mv "mv -i"
-    alias grep "grep --color -In"
-    alias l "ls -AlhF --color=auto"
-    alias ll "ls -lhF --color=auto"
-    alias llt "ls -lhF --color=auto --time-style=long-iso"
-    alias lsd "ls -dlh --color=auto"
-    alias lsg "ls -lhFa | grep"
-    alias duh "du -h --max-depth=1"
-    alias dfh "df -Th"
-    alias freeh "free -h"
-    alias psg 'ps axuww | grep \!* | grep -v grep'
-    alias psgl 'ps axlww | grep \!* | grep -v grep'
-    alias ff "find . -type f -name"
-    alias fd "find . -type d -name"
-
-    alias cd.. "cd .."
-    alias cd~ "cd ~"
-    alias .. "cd .."
-    alias ... "cd ../.."
-    alias cdd "cd ${HOME}/Downloads"
-    alias cdw "cd ${HOME}/workspace"
-
-    alias dotdrop "${HOME}/.config/dotfiles/dotdrop.sh"
-    alias bye exit
-    alias q exit
-    alias grepconf 'grep "^[^#]"'
-
-    # -------------------------------------------------------------------------
-    # Key bindings
-    # -------------------------------------------------------------------------
-
-    switch ( "$OSTYPE" )
-        case "linux*":
-            bindkey "^W" backward-delete-word
-            bindkey "^[[1;5D" backward-word
-            bindkey "^[[1;5C" forward-word
-            bindkey "^[[H" beginning-of-line
-            bindkey "^[[1~" beginning-of-line
-            bindkey "^[[F" end-of-line
-            bindkey "^[[4~" end-of-line
-            bindkey "^[L" downcase-word
-            bindkey "^[U" upcase-word
-            bindkey "^[l" downcase-word
-            bindkey "^[u" upcase-word
-            breaksw
-
-        case "FreeBSD*":
-        case "freebsd*":
-        case "Darwin*":
-        case "darwin*":
-            bindkey "^W" backward-delete-word
-            bindkey "^[[H" beginning-of-line
-            bindkey "^[[F" end-of-line
-            bindkey "^[[1;5C" vi-word-fwd
-            bindkey "^[[1;5D" vi-word-back
-            breaksw
-    endsw
-
-    # -------------------------------------------------------------------------
-    # EPICS
-    # -------------------------------------------------------------------------
-
-    alias epics314128 "source ~/.tcshrc.epics R3.14.12.8"
-    alias epics3155 "source ~/.tcshrc.epics R3.15.5"
-    alias epics3159 "source ~/.tcshrc.epics R3.15.9"
-    alias epics708 "source ~/.tcshrc.epics R7.0.8"
-    alias epics709 "source ~/.tcshrc.epics R7.0.9"
-    alias epics7010 "source ~/.tcshrc.epics R7.0.10"
-    alias epics7011 "source ~/.tcshrc.epics R7.0.11"
-
-    if ( -r ~/.tcshrc.epics ) then
-        epics3159
-    endif
-
-    # Local settings are intentionally not managed by Dotdrop.
-    if ( -r ~/.tcshrc.local ) then
-        source ~/.tcshrc.local
-    endif
-
+if ( -r ~/.tcshrc.epics ) then
+    epics3159
 endif
+
+# Local settings are intentionally not managed by Dotdrop.
+if ( -r ~/.tcshrc.local ) then
+    source ~/.tcshrc.local
+endif
+
+# Deduplicate PATH while preserving first-occurrence order and spaces.
+set -f path = ( $path:q )

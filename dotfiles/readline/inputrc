@@ -1,12 +1,34 @@
 # Keep readline behavior consistent across Bash, Python, GDB, and other tools.
 set editing-mode emacs
+set bind-tty-special-chars off
+set bell-style none
+
+# Completion UX (aligned with Zsh and tcsh)
 set completion-ignore-case on
 set completion-map-case on
 set show-all-if-ambiguous on
 set show-all-if-unmodified on
+set colored-stats on
+set colored-completion-prefix on
+set mark-symlinked-directories on
 
+# Prefix-aware history search (normal and application cursor modes)
 "\e[A": history-search-backward
 "\e[B": history-search-forward
+"\eOA": history-search-backward
+"\eOB": history-search-forward
+
+# Home / End / Delete / Ctrl+Left / Ctrl+Right / Shift+Tab
+"\e[H": beginning-of-line
+"\e[1~": beginning-of-line
+"\eOH": beginning-of-line
+"\e[F": end-of-line
+"\e[4~": end-of-line
+"\eOF": end-of-line
+"\e[3~": delete-char
 "\e[1;5C": forward-word
 "\e[1;5D": backward-word
+"\e[Z": menu-complete-backward
+
+# Ctrl-W deletes one word/path segment at a time (requires bind-tty-special-chars off)
 "\C-w": backward-kill-word

@@ -1,26 +1,32 @@
+# Standalone modular Bash configuration.
+# Config modules live under ~/.config/bash/conf.d/.
+
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
     *) return ;;
 esac
 
-RESET="\[\033[0m\]"
-BOLD_BLUE="\[\033[1;34m\]"
-MAGENTA="\[\033[0;35m\]"
-BOLD_GREEN="\[\033[1;32m\]"
-BOLD_YELLOW="\[\033[1;33m\]"
+export BASH_CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/bash"
 
-PS1="${BOLD_BLUE}\u${MAGENTA} @ ${BOLD_GREEN}\h ${RESET}in ${BOLD_YELLOW}\w ${RESET}[\A]\n${BOLD_YELLOW}\$ ${RESET}"
+# 1. Core shell options and prompt
+for _bash_cfg in \
+    "${BASH_CONFIG_DIR}/conf.d/10-options.bash" \
+    "${BASH_CONFIG_DIR}/conf.d/20-prompt.bash"
+do
+    # shellcheck disable=SC1090
+    [ -r "$_bash_cfg" ] && source "$_bash_cfg"
+done
+unset _bash_cfg
 
-export HISTFILE=~/.bash_history
-export HISTSIZE=50000
-export HISTFILESIZE=100000
-export HISTCONTROL=ignoreboth:erasedups
-shopt -s histappend
-export HISTTIMEFORMAT="%F %T "
-PROMPT_COMMAND="history -a${PROMPT_COMMAND:+; ${PROMPT_COMMAND}}"
+# 2. Shared bash/zsh environment, helpers, platform/site overrides, fzf, and local.sh
+if [ -r "${HOME}/.config/common/init.sh" ]; then
+    # shellcheck disable=SC1091
+    source "${HOME}/.config/common/init.sh"
+fi
 
-# load my own configuration
-if [ -r ~/.config/common/init.sh ]; then
-    source ~/.config/common/init.sh
+# 3. Programmable bash-completion (loaded after PATH and HOMEBREW_PREFIX are set)
+if [ -r "${BASH_CONFIG_DIR}/conf.d/30-completion.bash" ]; then
+    # shellcheck disable=SC1090
+    source "${BASH_CONFIG_DIR}/conf.d/30-completion.bash"
 fi

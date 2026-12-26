@@ -50,6 +50,7 @@ install_home=$(dirname "$zshrc")
 bash_files=()
 for candidate in \
     "$install_home/.bashrc" \
+    "$install_home"/.config/bash/conf.d/*.bash \
     "$install_home/.fzf.sh" \
     "$install_home"/.config/common/*.sh \
     "$install_home"/.config/common/platform.d/*.sh \
@@ -80,7 +81,15 @@ for zsh_file in "${zsh_files[@]}"; do
 done
 
 if [ -f "$install_home/.tcshrc" ]; then
-    tcsh -n "$install_home/.tcshrc" </dev/null
+    tcsh_files=("$install_home/.tcshrc")
+    for candidate in "$install_home"/.config/tcsh/conf.d/*.tcsh; do
+        if [ -f "$candidate" ]; then
+            tcsh_files+=("$candidate")
+        fi
+    done
+    for tcsh_file in "${tcsh_files[@]}"; do
+        tcsh -n "$tcsh_file" </dev/null
+    done
 fi
 
 if [ -f "$install_home/.tcshrc.epics" ]; then

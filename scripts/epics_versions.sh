@@ -17,6 +17,8 @@ MRFIOC2_VERSION="2.7.2"
 IOCSTATS_VERSION="4.0.1"
 ASYN_VERSION="4-46"
 SEQUENCER_VERSION="2-2-9"
+CALC_VERSION="3-8"
+STREAM_VERSION="2.8.26"
 
 EPICS_DOWNLOAD_MODULES=(
     MCoreUtils
@@ -58,8 +60,8 @@ epics_module_repo() {
 epics_module_versions() {
     case "$1" in
         asyn)       echo "R4-38 R4-44 R4-45 R${ASYN_VERSION}" ;;
-        stream)     echo "2.8.22 2.8.24 2.8.26" ;;
-        calc)       echo "R3-6-1 R3-7-4 R3-7-5 R3-8" ;;
+        stream)     echo "2.8.22 2.8.24 ${STREAM_VERSION}" ;;
+        calc)       echo "R3-6-1 R3-7-4 R3-7-5 R${CALC_VERSION}" ;;
         sequencer)  echo "R2-2-2 R2-2-8 R${SEQUENCER_VERSION}" ;;
         iocStats)   echo "3.1.16 3.2.0 4.0.0 ${IOCSTATS_VERSION}" ;;
         procServ)   echo "v2.6.0 v2.7.0 v${PROCSERV_VERSION}" ;;

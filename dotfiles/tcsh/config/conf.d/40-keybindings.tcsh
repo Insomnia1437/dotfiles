@@ -2,8 +2,9 @@
 
 bindkey -e
 
-# Exclude '/' from wordchars so Ctrl-W deletes one path segment at a time.
-set wordchars = '*?_-.[]~=&;\!#$%^(){}<>'
+# Match Zsh (WORDCHARS='') and Bash Readline word boundaries:
+# treat punctuation like '-', '/', '.', '_' as word separators for Ctrl+Left/Right and Ctrl-W.
+set wordchars = ''
 
 # Prefix-aware history search with Up/Down arrows
 bindkey "^[[A" history-search-backward

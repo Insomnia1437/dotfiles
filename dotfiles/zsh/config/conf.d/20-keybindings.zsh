@@ -3,6 +3,10 @@
 # Explicitly select emacs mode so EDITOR=vim does not switch Zsh into vi-mode.
 bindkey -e
 
+# Match previous Oh My Zsh (lib/completion.zsh) and Bash Readline word boundaries:
+# treat punctuation like '-', '/', '.', '_' as word separators for Ctrl+Left/Right and Ctrl-W.
+WORDCHARS=''
+
 # Prefix-aware history search with Up/Down arrows
 autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
 zle -N up-line-or-beginning-search

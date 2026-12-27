@@ -1,4 +1,4 @@
 geometry=1920x1080
-#localhost
+localhost=no
 #alwaysshared
 depth=24

@@ -1,9 +1,8 @@
 #!/bin/sh
 
-# Shared by CentOS 7 and AlmaLinux 9/10 hosts on the NFS home.
-# Prefer capability detection because the same file runs on several releases.
-
-umask 077
+# Shared by CentOS 7 and AlmaLinux 9 hosts on the NFS home (also works with
+# Ubuntu tigervnc-standalone-server). Prefer capability detection because the
+# same file runs on several releases.
 
 unset SESSION_MANAGER
 unset DBUS_SESSION_BUS_ADDRESS
@@ -11,29 +10,56 @@ unset GNOME_KEYRING_CONTROL
 unset GNOME_KEYRING_PID
 unset GNOME_KEYRING_SOCKET
 unset GNOME_DESKTOP_SESSION_ID
+unset WAYLAND_DISPLAY
 
 export XDG_SESSION_TYPE=x11
 export GDK_BACKEND=x11
 export QT_QPA_PLATFORM=xcb
 
-# Older VNC sessions might not be started by systemd-logind and therefore lack
-# XDG_RUNTIME_DIR. Provide a private, host-local fallback when necessary.
-if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+# Older VNC sessions or su/non-logind shells may lack a valid writable
+# XDG_RUNTIME_DIR. Provide a private, host-local fallback without changing
+# the global umask inherited by desktop terminals and user applications.
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "$XDG_RUNTIME_DIR" ] || [ ! -w "$XDG_RUNTIME_DIR" ]; then
     XDG_RUNTIME_DIR="/tmp/runtime-$(id -u)"
-    mkdir -p "$XDG_RUNTIME_DIR"
-    chmod 700 "$XDG_RUNTIME_DIR"
+    if [ -e "$XDG_RUNTIME_DIR" ] && [ ! -d "$XDG_RUNTIME_DIR" ]; then
+        XDG_RUNTIME_DIR=$(mktemp -d "/tmp/runtime-$(id -u).XXXXXX")
+    elif [ ! -d "$XDG_RUNTIME_DIR" ]; then
+        if ! mkdir -m 700 "$XDG_RUNTIME_DIR" 2>/dev/null; then
+            XDG_RUNTIME_DIR=$(mktemp -d "/tmp/runtime-$(id -u).XXXXXX")
+        fi
+    fi
+    if ! chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null; then
+        XDG_RUNTIME_DIR=$(mktemp -d "/tmp/runtime-$(id -u).XXXXXX")
+        chmod 700 "$XDG_RUNTIME_DIR"
+    fi
     export XDG_RUNTIME_DIR
 fi
 
-# Load locale settings used by old EL releases, then merge user X resources.
+# Export system locale settings, then apply user-level overrides from
+# ~/.config/locale.conf when present.
+set -a
 if [ -r /etc/locale.conf ]; then
+    # shellcheck disable=SC1091
     . /etc/locale.conf
 elif [ -r /etc/sysconfig/i18n ]; then
+    # shellcheck disable=SC1091
     . /etc/sysconfig/i18n
 fi
+_user_locale="${XDG_CONFIG_HOME:-$HOME/.config}/locale.conf"
+if [ -r "$_user_locale" ]; then
+    # shellcheck disable=SC1090
+    . "$_user_locale"
+fi
+unset _user_locale
+set +a
 
 if [ -r "$HOME/.Xresources" ] && command -v xrdb >/dev/null 2>&1; then
     xrdb -merge "$HOME/.Xresources"
+fi
+
+# Disable X11 screen blanking and DPMS inside virtual VNC framebuffers.
+if command -v xset >/dev/null 2>&1; then
+    xset s off -dpms >/dev/null 2>&1 || true
 fi
 
 # vncconfig provides clipboard integration on TigerVNC versions that need it.

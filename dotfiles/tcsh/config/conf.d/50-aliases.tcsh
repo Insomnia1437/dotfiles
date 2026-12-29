@@ -78,43 +78,73 @@ switch ( "$OSTYPE" )
         breaksw
 endsw
 
-# Curated high-frequency git aliases (aligned with Zsh; omits '!' names to avoid tcsh history expansion)
+# Curated high-frequency git aliases (aligned with common/helpers.sh;
+# omits '!' names to avoid tcsh history expansion).
+# Core, status & branch
 alias g     "git"
+alias gst   "git status"
+alias gsb   "git status --short --branch"
+alias gb    "git branch"
+alias gba   "git branch --all"
+alias gbv   "git branch -vv"
+alias gbd   "git branch --delete"
+alias gbD   "git branch --delete --force"
+alias gco   "git checkout"
+alias gcb   "git checkout -b"
+
+# Log & show
+alias glg   "git log --stat"
+alias glgg  "git log --graph"
+alias glgga "git log --graph --decorate --all"
+alias glgm  "git log --graph --max-count=10"
+alias glog  "git log --oneline --decorate --graph"
+alias gloga "git log --oneline --decorate --graph --all"
+alias glol  "git log --graph --pretty='%Cred%h%Creset -%C(auto)%d%Creset %s %Cgreen(%ar) %C(bold blue)<%an>%Creset'"
+alias glola "git log --graph --pretty='%Cred%h%Creset -%C(auto)%d%Creset %s %Cgreen(%ar) %C(bold blue)<%an>%Creset' --all"
+alias gsh   "git show"
+
+# Diff
+alias gd    "git diff"
+alias gds   "git diff --staged"
+
+# Stage & reset
 alias ga    "git add"
 alias gaa   "git add --all"
 alias gap   "git add --patch"
-alias gb    "git branch"
-alias gba   "git branch --all"
-alias gbd   "git branch --delete"
+alias grh   "git reset"
+
+# Commit
 alias gc    "git commit --verbose"
-alias gca   "git commit --verbose --all"
-alias gcam  "git commit --all --message"
 alias gcmsg "git commit --message"
-alias gcb   "git checkout -b"
-alias gco   "git checkout"
-alias gd    "git diff"
-alias gds   "git diff --staged"
+alias gcs   "git commit --gpg-sign"
+alias gcsm  "git commit --signoff --message"
+alias gcss  "git commit --gpg-sign --signoff"
+alias gcssm "git commit --gpg-sign --signoff --message"
+
+# Sync & remote
+alias gcl   "git clone --recurse-submodules"
 alias gf    "git fetch"
 alias gfa   "git fetch --all --tags --prune"
 alias gl    "git pull"
-alias glg   "git log --stat"
-alias glgp  "git log --stat --patch"
-alias glo   "git log --oneline --decorate"
-alias glog  "git log --oneline --decorate --graph"
-alias gloga "git log --oneline --decorate --graph --all"
-alias gm    "git merge"
+alias gpr   "git pull --rebase"
 alias gp    "git push"
 alias gpf   "git push --force-with-lease"
+alias grv   "git remote --verbose"
+
+# Merge, rebase & cherry-pick
+alias gm    "git merge"
 alias grb   "git rebase"
 alias grba  "git rebase --abort"
 alias grbc  "git rebase --continue"
 alias grbi  "git rebase --interactive"
-alias grh   "git reset"
-alias grhh  "git reset --hard"
-alias grs   "git restore"
-alias gst   "git status"
-alias gss   "git status --short"
+alias gcp   "git cherry-pick"
+
+# Stash
 alias gsta  "git stash push"
+alias gstl  "git stash list"
+alias gsts  "git stash show --patch"
 alias gstp  "git stash pop"
-alias gsw   "git switch"
-alias gswc  "git switch -c"
+
+# List and search active git aliases
+alias galias  'alias | awk -F"\t" '\''$2 == "git" || $2 ~ /^git / { printf "%-10s %s\n", $1, $2 }'\'' | sort -f'
+alias galiasg 'galias | \grep -i -E --color=auto -- \!*'

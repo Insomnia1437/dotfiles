@@ -127,8 +127,8 @@ filetype indent on  " indent based on file type syntax
 
 set wildmenu                    " enable tab completion menu
 set wildmode=longest:full,full  " complete till longest common string, then full
-if exists("+wildoptions")
-  set wildoptions=pum           " vertical completion popup menu (Vim 8.2+)
+if exists("+wildoptions") && (has("patch-8.2.4325") || has("nvim"))
+  set wildoptions=pum           " vertical completion popup menu (Vim 8.2.4325+)
 endif
 set wildignore+=.git            " ignore the .git directory
 set wildignore+=*.DS_Store      " ignore Mac finder/spotlight crap

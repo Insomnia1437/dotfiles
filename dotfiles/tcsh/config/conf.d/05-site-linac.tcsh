@@ -39,6 +39,10 @@ if ( $use_pkg_tmux && -d /usr/new/pkg/tmux/3.1b_x64/bin ) then
     set path = ( /usr/new/pkg/tmux/3.1b_x64/bin $path:q )
 endif
 
+if ( -x /usr/new/pkg/git/2.49.0_x64/bin/git ) then
+    set path = ( /usr/new/pkg/git/2.49.0_x64/bin $path:q )
+endif
+
 if ( $use_pkg_tmux && -d /usr/new/pkg/libevent/2.1.12_x64/lib ) then
     if ( $?LD_LIBRARY_PATH ) then
         setenv LD_LIBRARY_PATH "/usr/new/pkg/libevent/2.1.12_x64/lib:${LD_LIBRARY_PATH}"

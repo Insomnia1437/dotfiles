@@ -53,7 +53,7 @@ variables:
 dynvariables:
   # USER: "echo $USER"
   GIT_HASCONFIG_REMOTE_URL: >-
-    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --version | awk '{ split($3, v, "."); if (v[1] > 2 || (v[1] == 2 && v[2] >= 36)) print "YES"; else print "NO" }'
+    if [ "{{@@ SITE @@}}" = "linac" ] && [ -x /usr/new/pkg/git/2.49.0_x64/bin/git ]; then git_bin=/usr/new/pkg/git/2.49.0_x64/bin/git; else git_bin=git; fi; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 "$git_bin" --version | awk '{ split($3, v, "."); if (v[1] > 2 || (v[1] == 2 && v[2] >= 36)) print "YES"; else print "NO" }'
   PINENTRY_MAC: command -v pinentry-mac || true
   GIT_EMAIL: echo "{{@@ GIT_EMAIL_B64 @@}}" | base64 --decode
   GIT_NAME: echo "{{@@ GIT_NAME_B64 @@}}" | base64 --decode

@@ -31,6 +31,9 @@ done
 if [ "$use_pkg_tmux" = "1" ] && [ -d /usr/new/pkg/tmux/3.1b_x64/bin ]; then
     PATH="/usr/new/pkg/tmux/3.1b_x64/bin:${PATH}"
 fi
+if [ -x /usr/new/pkg/git/2.49.0_x64/bin/git ]; then
+    PATH="/usr/new/pkg/git/2.49.0_x64/bin:${PATH}"
+fi
 export PATH
 unset dotfiles_path
 

@@ -111,6 +111,7 @@ alias gds   "git diff --staged"
 alias ga    "git add"
 alias gaa   "git add --all"
 alias gap   "git add --patch"
+alias gau   "git add --update"
 alias grh   "git reset"
 
 # Commit

@@ -3,8 +3,9 @@
 Host *
     ServerAliveInterval 60
     ServerAliveCountMax 3
-    TCPKeepAlive yes
+    TCPKeepAlive no
     HashKnownHosts no
+    ConnectTimeout 10
     IdentitiesOnly yes
 {%@@ if SITE != "linac" @@%}
     AddKeysToAgent yes
